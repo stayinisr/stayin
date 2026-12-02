@@ -2343,6 +2343,23 @@ ${o.source==="sheet" ? "" : `אם הנושא לא נלמד בדרך כלל ${o.c
 - hint: לא חובה, משפט קצר שמכוון בלי לגלות את התשובה.
 - solution: חובה בכל שאלה. פתרון מלא שלב אחרי שלב, 2–5 שלבים קצרים, כל שלב בשורה נפרדת (\\n), שמראה איך מגיעים לתשובה ולא רק את התשובה. בשאלה עם params כתוב את הפתרון עם אותם משתנים, למשל {a}, וכל חישוב ביניים או תוצאה בתוך {=ביטוי}, למשל {=a*b}. כך כל תלמיד יראה את המספרים שלו. בתוך $...$ משתנה נכתב בסוגריים כפולים, למשל $\\\\frac{{a}}{{b}}$.`;
 }
+/* AI answers often write LaTeX with a single backslash inside JSON strings: "\sqrt" breaks JSON.parse and
+   "\frac" / "\times" silently turn into control characters. Double every backslash that is not a real JSON escape. */
+const TEX_CMDS = /^(?:frac|forall|beta|bar|binom|bot|bigl|bigr|bigg|big|bullet|boldsymbol|bmod|bf|times|theta|tan|tanh|text|textbf|tau|to|triangle|tfrac|top|tilde|neq|ne|nu|nabla|neg|not|ni|nmid|right|rightarrow|rho|rangle|rm|rceil|rfloor|Rightarrow)(?![a-zA-Z])/;
+function fixSlashes(t){
+  let o = "", inStr = false;
+  for(let k = 0; k < t.length; k++){ const c = t[k];
+    if(!inStr){ o += c; if(c === '"') inStr = true; continue; }
+    if(c === '"'){ o += c; inStr = false; continue; }
+    if(c !== "\\"){ o += c; continue; }
+    const n = t[k+1] ?? "";
+    if(n === "\\" || n === '"' || n === "/"){ o += c + n; k++; continue; }
+    if(n === "u" && /^[0-9a-fA-F]{4}$/.test(t.slice(k+2, k+6))){ o += c; continue; }
+    if("bfnrt".includes(n) && n && !TEX_CMDS.test(t.slice(k+1))){ o += c; continue; }
+    o += "\\\\";
+  }
+  return o;
+}
 function parseAIQuestions(raw){
   let t = String(raw||"").trim();
   if(!t) throw new Error("לא הודבק טקסט");
@@ -2361,9 +2378,9 @@ function parseAIQuestions(raw){
   const start = fa >= 0 && (fo < 0 || fa < fo) ? fa : fo;
   if(start < 0) throw new Error("לא נמצא JSON בטקסט. ודאו שהדבקתם את כל התשובה של ה-AI");
   const whole = t.slice(start, Math.max(t.lastIndexOf("}"), t.lastIndexOf("]")) + 1);
-  const fixes = x => [ x, x.replace(/,\s*([}\]])/g, "$1"),
+  const fixes = x0 => { const x = fixSlashes(x0); return [ x, x.replace(/,\s*([}\]])/g, "$1"),
     x.replace(/[“”„]/g, '"').replace(/[‘’]/g, "'").replace(/,\s*([}\]])/g, "$1"),
-    x.replace(/"(?:[^"\\]|\\.)*"/g, m => m.replace(/\r?\n/g, "\\n")).replace(/,\s*([}\]])/g, "$1") ];
+    x.replace(/"(?:[^"\\]|\\.)*"/g, m => m.replace(/\r?\n/g, "\\n")).replace(/,\s*([}\]])/g, "$1"), x0 ]; };
   const hasQ = d => Array.isArray(d) || (d && typeof d === "object" && (Array.isArray(d.questions) || d.prompt));
   let data, err;
   for(const c of [whole, ...spans.filter(x => x !== whole).reverse()]){
@@ -2595,7 +2612,7 @@ function openAIGenerator(onAdd, meta){
   };
   const upd = () => { const n = parsed.filter(p=>p.q && p.on!==false).length; $d("#g_add").disabled = !n; $d("#g_add").textContent = n ? `הוספת ${n} שאלות` : "הוספה למשימה"; };
   $d("#g_clr").onclick = () => { const x = $d("#g_in"); x.value = ""; $d("#g_err").textContent = ""; parsed = []; drawPrev(); x.focus(); };
-  $d("#g_read").onclick = () => { $d("#g_err").textContent = ""; try{ parsed = parseAIQuestions($d("#g_in").value); drawPrev(); }catch(e){ parsed = []; drawPrev(); $d("#g_err").textContent = e.message; return; }
+  $d("#g_read").onclick = () => { $d("#g_err").textContent = ""; try{ parsed = parseAIQuestions($d("#g_in").value); drawPrev(); }catch(e){ parsed = []; drawPrev(); $d("#g_err").textContent = e.message; try{ sb.from("hw_ai_import_errors").insert({ err:String(e.message).slice(0,500), sample:String($d("#g_in").value).slice(0,6000) }).then(()=>{}, ()=>{}); }catch(_){} return; }
     // fewer than asked: offer a ready "continue" message for the same AI chat
     const want = src === "topic" ? Math.max(1,Math.min(30,+$d("#g_n").value||8)) : 0, got = parsed.filter(p=>p.q).length;
     if(want && got < want){ const more = `המשך: כתוב עוד ${want-got} שאלות חדשות באותו נושא ובאותו פורמט AlfaMath (JSON בלבד), בלי לחזור על השאלות הקודמות.`;
