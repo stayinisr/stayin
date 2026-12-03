@@ -2845,8 +2845,8 @@ function tabPreview(){
     <div class="info">כך התלמידים רואים את המשימה. אפשר לענות ולבדוק, ושום דבר לא נשמר.${dirty?" כולל שינויים שעוד לא נשמרו.":""}${Q.some(q=>q.answer?.formula)?" בשאלות שבהן לכל תלמיד מספרים משלו, מוצגים כאן הערכים הנמוכים.":""}</div>
     ${A.description ? `<p class="prompt">${esc(A.description)}</p>` : ""}
     <div class="card flat"><div class="bd" id="qs">
-      ${Q.length ? Q.map((q,i)=>{ const s = toStudentQ(q); return `<div class="q" data-id="${q.id}"><div class="qh"><span class="qn">${i+1}</span><div class="body"><div><span class="prompt">${esc(s.prompt)}</span>${q.points!=1?` <span class="pts">${q.points} נק׳</span>`:""}</div>
-        ${figHtml(s.figure)}${answerInput(s,"")}${q.hint?`<div class="hintbox"><b>רמז:</b> ${esc(q.hint)}</div>`:""}<div class="slot"></div></div></div></div>`; }).join("") : `<div class="empty"><b>אין שאלות עדיין</b></div>`}
+      ${Q.length ? Q.map((q,i)=>{ const s = toStudentQ(q), hv = sampleVals(q.params); return `<div class="q" data-id="${q.id}"><div class="qh"><span class="qn">${i+1}</span><div class="body"><div><span class="prompt">${esc(s.prompt)}</span>${q.points!=1?` <span class="pts">${q.points} נק׳</span>`:""}</div>
+        ${figHtml(s.figure)}${answerInput(s,"")}${q.hint?`<div class="hintbox"><b>רמז:</b> ${esc(fillVals(q.hint, hv))}</div>`:""}<div class="slot"></div></div></div></div>`; }).join("") : `<div class="empty"><b>אין שאלות עדיין</b></div>`}
     </div></div>
     <div class="row"><button class="primary" id="pvcheck">בדיקת התשובות</button><button class="light" id="pvshow">הצגת התשובות</button><button class="ghost" id="pvreset">ניקוי</button></div>
     <div id="pvout"></div>`;
