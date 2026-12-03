@@ -677,7 +677,9 @@ function parseParams(s){ /* "a=4..9, b=1..5:0.5" -> {a:[4,9,1], b:[1,5,0.5]} */
 }
 const paramsText = p => p ? Object.entries(p).map(([k,[a,b,s]]) => `${k}=${a}..${b}${s && s!==1?":"+s:""}`).join(", ") : "";
 const sampleVals = p => p ? Object.fromEntries(Object.entries(p).map(([k,[a]])=>[k,a])) : {};
-function fillVals(t, vals){ let s = t || ""; for(const [k,v] of Object.entries(vals||{})) s = s.split("{"+k+"}").join(String(v)); return s; }
+function fillVals(t, vals){ let s = String(t ?? "");
+  s = s.replace(/\{=([^{}]{1,200})\}/g, (_, ex) => { const v = evalFormula(ex, vals||{}); return v == null ? "?" : String(Math.round(v*1e4)/1e4); });
+  for(const [k,v] of Object.entries(vals||{})) s = s.split("{"+k+"}").join(String(v)); return s; }
 function evalFormula(f, vals){
   let e = String(f||"").toLowerCase();
   for(const k of Object.keys(vals||{}).sort((a,b)=>b.length-a.length)) e = e.replace(new RegExp("\\b"+k.toLowerCase()+"\\b","g"), "("+vals[k]+")");
@@ -2243,6 +2245,7 @@ async function tabResults(){
   const EXT = Object.fromEntries((exts||[]).map(e=>[e.student_id, e.until]));
   const XTR = Object.fromEntries((extras||[]).map(e=>[e.student_id, e.extra]));
   const attCell = r => !A.max_attempts || !r.sid || !r.subs.length ? "" : `${XTR[r.sid]?`<span class="chip acc" title="ניסיונות נוספים">+${XTR[r.sid]}</span> `:""}${r.subs.length >= A.max_attempts + (XTR[r.sid]||0) ? `<button class="ghost sm" data-att="${r.sid}" data-name="${esc(r.name)}">ניסיון נוסף</button>` : ""}`;
+  const adjCell = r => !r.sid || A.mode==="practice" ? "" : `${XTR[r.sid]?`<span class="chip acc" title="ניסיונות נוספים">+${XTR[r.sid]}</span> `:""}${EXT[r.sid]?`<span class="chip warn" title="מועד אישי">עד ${dm(EXT[r.sid])}</span> `:""}<button class="ghost sm" data-adj="${r.sid}" data-name="${esc(r.name)}">התאמות</button>`;
   const extCell = r => !A.due_at || !r.sid ? "" : `${EXT[r.sid]?`<span class="chip warn" title="הארכה">עד ${dm(EXT[r.sid])}</span> `:""}<button class="ghost sm" data-ext="${r.sid}" data-name="${esc(r.name)}">${EXT[r.sid]?"שינוי":"הארכה"}</button>`;
   if(seq!==navSeq || !el.isConnected) return;
   if(error){ el.innerHTML = `<p class="err">${esc(error.message)}</p>`; return; }
@@ -2278,7 +2281,7 @@ async function tabResults(){
     </div></div>
     ${missing.length ? `<div class="card"><div class="hd" style="flex-wrap:wrap;gap:10px"><h2 style="white-space:nowrap">${ended?"לא הגישו":"עוד לא הגישו"} (${missing.length})</h2>
         <div class="row" style="gap:8px"><button class="light sm" id="cpmiss">העתקת השמות</button>${A.is_open ? `<a class="btn wa sm" href="${waShare(`תזכורת: "${A.title}"${A.due_at?` להגשה ${relDue(A.due_at)}`:""}.\n${siteBase()}`)}" target="_blank" rel="noopener">${IC.wa}תזכורת לכיתה</a>` : ""}</div></div>
-      ${missing.map(r=>`<div class="miss-row"><div class="grow"><b>${esc(r.name)}</b>${multi&&r.cls?` <span class="muted tiny">${esc(r.cls)}</span>`:""}</div>${extCell(r)}</div>`).join("")}
+      ${missing.map(r=>`<div class="miss-row"><div class="grow"><b>${esc(r.name)}</b>${multi&&r.cls?` <span class="muted tiny">${esc(r.cls)}</span>`:""}</div>${adjCell(r)}</div>`).join("")}
       ${ended && A.due_at ? `<div class="bd" style="padding-top:8px"><p class="muted tiny" style="margin:0">"הארכה" נותנת לתלמיד אחד להגיש גם אחרי המועד, בלי לפתוח את המשימה לכל הכיתה.</p></div>` : ""}
     </div>` : ""}
     ${done.length && Q.length ? `<div class="card"><div class="hd"><h2>ניתוח שאלות</h2><span class="muted small">הטעויות הנפוצות</span></div>
@@ -2295,7 +2298,7 @@ async function tabResults(){
           const s=lastOf(r);
           return `<tr class="click" data-sub="${s.id}"><td><span style="font-weight:800">${esc(r.name)}</span>${r.subs.length>1?` <span class="muted tiny">(${r.subs.length} ניסיונות)</span>`:""}${s.teacher_note?` <span class="chip acc">הערה</span>`:""}</td>${multi?`<td>${esc(r.cls)}</td>`:""}<td class="c">${gbadge(eff(s))}${s.manual_score!=null?'<div class="tiny muted">ידני</div>':""}</td>
           ${Q.map(q=>{ const x=(s.results||[]).find(z=>z.question_id===q.id); return `<td class="c" title="${esc(x?.given??"")}">${!x?"–":x.correct?'<span class="yes">✓</span>':'<span class="no">✗</span>'}</td>`; }).join("")}
-          <td class="muted tiny">${fmtDate(s.created_at)}</td><td style="white-space:nowrap">${attCell(r)}${extCell(r)}<button class="ghost danger sm" data-del="${esc(r.key)}">איפוס</button></td></tr>`; }).join("")}</tbody>
+          <td class="muted tiny">${fmtDate(s.created_at)}</td><td style="white-space:nowrap">${adjCell(r)}<button class="ghost danger sm" data-del="${esc(r.key)}">איפוס</button></td></tr>`; }).join("")}</tbody>
       </table></div>
       <div class="bd" style="padding-top:10px"><p class="muted tiny" style="margin:0">לחיצה על שורה פותחת את ההגשה: תשובות, תיקון ציון והערה לתלמיד. "איפוס" מוחק את ההגשה כדי שהתלמיד יוכל להגיש מחדש.</p></div>
     </div>`;
@@ -2309,7 +2312,10 @@ async function tabResults(){
     if(!(await ask(`<h2>ניסיון נוסף ל${esc(b.dataset.name)}?</h2><p class="muted">התלמיד יוכל להגיש את המשימה פעם נוספת. ${A.reroll?"השאלות יגיעו עם מספרים חדשים.":""}</p>`, "הוספת ניסיון", "ביטול"))) return;
     const { error } = await sb.rpc("hw_teacher_extra_attempt", { p_assignment:A.id, p_student:b.dataset.att, p_add:1 }); if(error) return toast(errMsg(error));
     toast(`נוסף ניסיון ל${b.dataset.name}`); tabResults(); });
-  $$("tr[data-sub]", el).forEach(tr => tr.onclick = e => { if(e.target.closest("[data-del],[data-ext],[data-att]")) return; openSubmission(tr.dataset.sub, tabResults); });
+  $$("[data-adj]", el).forEach(b => b.onclick = async e => { e.stopPropagation();
+    const { data, error } = await sb.rpc("hw_teacher_student_overrides", { p_student:b.dataset.adj }); if(error) return toast(errMsg(error));
+    openAdjust(A, { id:b.dataset.adj, display_name:b.dataset.name }, (data||[]).find(o=>o.assignment_id===A.id) || {}, tabResults); });
+  $$("tr[data-sub]", el).forEach(tr => tr.onclick = e => { if(e.target.closest("[data-del],[data-ext],[data-att],[data-adj]")) return; openSubmission(tr.dataset.sub, tabResults); });
   $$("[data-ext]", el).forEach(b => b.onclick = async e => {
     e.stopPropagation(); const sid = b.dataset.ext, cur = EXT[sid] ? new Date(EXT[sid]) : new Date(Math.max(Date.now(), new Date(A.due_at).getTime()) + 2*864e5);
     const local = new Date(cur.getTime() - cur.getTimezoneOffset()*60000).toISOString().slice(0,16);
