@@ -143,6 +143,7 @@
   .orline::before,.orline::after{content:"";flex:1;border-top:1px solid var(--line)}
   #qs .q.fixed .prompt,#qs .q.fixed .fig{opacity:.55}
   .rowact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px} .rowact .adj{padding-inline:0;min-height:32px}
+  .clsbar{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);padding:6px 12px;margin-bottom:12px;background:var(--card)}
   .sumlist{margin:16px 0 0;padding:0 18px 0 0;display:grid;gap:6px;font-size:15px;line-height:1.5}
   .miss-row{display:flex;align-items:center;gap:10px;padding:10px 20px;border-top:1px solid var(--line)}
   .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1.5px solid var(--pri);margin-bottom:6px}
@@ -833,7 +834,7 @@ async function rpcS(fn, args){
   if(error){ if(/להתחבר מחדש/.test(error.message)){ store("hw-token", null); toast("צריך להתחבר שוב"); go("#/"); } throw error; }
   return data;
 }
-async function studentLogout(){ try{ await sb.rpc("hw_student_logout",{ p_token: store("hw-token") }); }catch(e){} store("hw-token", null); HOME=null; go("#/"); }
+async function studentLogout(){ MYCLS = null; try{ await sb.rpc("hw_student_logout",{ p_token: store("hw-token") }); }catch(e){} store("hw-token", null); HOME=null; go("#/"); }
 function studentNav(active, mistakes){
   document.body.classList.add("has-bnav");
   $("#bnav").innerHTML = `<nav class="bnav" style="--n:4" aria-label="ניווט">
@@ -890,7 +891,7 @@ async function studentMe(){
     <h1>האזור האישי</h1>
     <div class="card"><div>
       <div class="me-row"><span class="k">שם</span><b class="grow">${esc(me.name)}</b></div>
-      <div class="me-row"><span class="k">כיתה</span><span class="grow">${esc(me.class)}</span></div>
+      <div class="me-row"><span class="k">כיתה</span><span class="grow">${esc(me.class)}</span><button class="ghost sm" id="meswc" type="button" style="display:none">החלפה</button></div>
       <div class="me-row"><span class="k">מייל</span><bdi class="grow" dir="ltr" style="text-align:right">${esc(me.email||"לא הוגדר")}</bdi></div>
       ${me.claimed_at?`<div class="me-row"><span class="k">נרשמת</span><span class="grow">${fmtDate(me.claimed_at)}</span></div>`:""}
     </div></div>
@@ -928,6 +929,7 @@ async function studentMe(){
     busy($("#fbs"), true); let r; try{ r = await rpcS("hw_student_feedback", { p_text:t }); }catch(e){ r = { error:errMsg(e) }; } busy($("#fbs"), false);
     if(r?.error) return toast(r.error); $("#fbt").value = ""; toast("תודה! ההצעה נשלחה"); };
   notifyCard();
+  myClasses().then(l => { const b = $("#meswc"); if(b && l.length > 1){ b.style.display = ""; b.onclick = openClassSwitch; } });
   const oa = $("#outall"); if(oa) oa.onclick = async () => { if(!(await ask(`<h2>לצאת מכל המכשירים?</h2><p class="muted">תצטרכו להיכנס שוב עם הקוד הסודי בכל מכשיר.</p>`, "יציאה"))) return; try{ await rpcS("hw_student_logout_all", {}); }catch(e){} store("hw-token", null); HOME=null; go("#/"); };
 }
 
@@ -967,11 +969,15 @@ function studentAuth(mode, code=""){
   const stepCode = () => {
     box().innerHTML = `
       ${top("שלב 1 מתוך 3")}
+      ${googleBtn("lgo", "כניסה עם Google")}
+      <p class="muted tiny" style="text-align:center;margin:6px 0 0">למי שכבר נרשם עם המייל שלו</p>
+      ${orLine("או עם קוד הכיתה")}
       <h2 style="text-align:center;margin-bottom:16px">מה קוד הכיתה?</h2>
       ${codeBoxes(6, code.length===6?code:"")}
       <p class="muted small" style="text-align:center;margin:14px 0 0">את הקוד מקבלים מהמורה.</p>
       <p class="err" id="ae" role="alert" style="text-align:center"></p>`;
     bindCode($(".codebox"), loadClass);
+    $("#lgo").onclick = e => googleStart({ kind:"student", purpose:"login" }, e.currentTarget);
     setTimeout(()=>$(".codebox input")?.focus(),30);
   };
   const loadClass = async v => {
@@ -1186,6 +1192,9 @@ async function studentHome(){
   bindWelcome("hw-help-s", "students");
   studentNav("tasks", d.mistakes);
   checkBadges(false);
+  myClasses().then(list => { if(seq!==navSeq || list.length < 2 || $("#clsbar")) return;
+    app().insertAdjacentHTML("afterbegin", `<div id="clsbar" class="clsbar"><span class="small">כיתה: <b>${esc(d.class)}</b></span><button class="ghost sm" id="swc" type="button">החלפת כיתה</button></div>`);
+    $("#swc").onclick = openClassSwitch; });
 }
 const BADGES = [
   { ic:"1", t:"התחלה", s:"הגשה ראשונה", ok:(d,st)=>st.submitted>=1 },
@@ -1500,6 +1509,49 @@ async function googleStart(next, btn){
     location.href = res.data.url;
     setTimeout(() => { if(document.visibilityState === "visible") reset(); }, 10000);
   }catch(e){ sessionStorage.removeItem("hw-oauth"); reset("לא הצלחנו לפתוח את Google. אפשר להמשיך עם קוד למייל"); }
+}
+/* back from Google to sign in as a registered student: find them by the verified email, then drop the Google session */
+async function studentGoogleLogin(pid){
+  const leave = async () => { try{ await sb.auth.signOut(); }catch(_){} session = null; };
+  app().innerHTML = `<p class="muted">מתחברים…</p>`;
+  const { data, error } = await sb.rpc("hw_student_google_login", pid ? { p_student:pid } : {});
+  const shell = body => app().innerHTML = `<div class="auth"><h1 style="text-align:center">כניסה עם Google</h1><div class="card"><div class="bd">${body}</div></div></div>`;
+  if(error || data?.error){ await leave();
+    shell(`<p class="err" role="alert" style="text-align:center">${esc(error ? errMsg(error) : data.error)}</p><button class="primary wide" id="gbk" style="margin-top:12px">לכניסה עם קוד הכיתה</button>`);
+    $("#gbk").onclick = () => studentAuth("login"); return; }
+  if(data.choose){
+    shell(`<p class="muted" style="text-align:center;margin:0 0 12px">המייל שלך רשום בכמה כיתות. לאיזו להיכנס?</p>
+      <div class="rows">${data.choose.map(c=>`<button class="r" type="button" data-pick="${c.id}" style="width:100%;text-align:right"><div class="grow"><div class="t">${esc(c.class)}</div><div class="sub">${esc(c.name)}${c.teacher?`, ${esc(c.teacher)}`:""}</div></div><div class="end">${IC.chev}</div></button>`).join("")}</div>
+      <p style="text-align:center;margin:14px 0 0"><button class="ghost sm" id="gbk">ביטול</button></p>`);
+    $$("[data-pick]").forEach(b => b.onclick = () => studentGoogleLogin(b.dataset.pick));
+    $("#gbk").onclick = async () => { await leave(); studentAuth("login"); }; return; }
+  await leave(); store("hw-token", data.token); HOME = null; MYCLS = null;
+  toast("שלום " + String(data.name||"").split(" ")[0]); go("#/");
+}
+/* classes of the same student (same verified email) */
+let MYCLS = null;
+async function myClasses(){ const t = store("hw-token"); if(MYCLS && MYCLS.t === t) return MYCLS.list;
+  try{ const list = await rpcS("hw_student_my_classes", {}); MYCLS = { t, list: list||[] }; return MYCLS.list; }catch(_){ return []; } }
+async function openClassSwitch(){
+  const list = await myClasses(); const others = list.filter(c=>!c.current); if(!others.length) return;
+  const d = sheet(`<h2>החלפת כיתה</h2><p class="muted small" style="margin:2px 0 12px">הכיתות שנרשמת אליהן עם אותו מייל.</p>
+    <div class="rows">${others.map(c=>`<button class="r" type="button" data-sw="${c.id}" style="width:100%;text-align:right"><div class="grow"><div class="t">${esc(c.class)}</div>${c.direct?"":`<div class="sub">${esc(c.name)}, צריך את הקוד הסודי שלו</div>`}</div><div class="end">${IC.chev}</div></button>`).join("")}</div>
+    <div id="swpin" style="display:none;margin-top:14px"><p class="small" style="text-align:center;margin:0 0 8px">הקוד הסודי של <b id="swn"></b></p><div id="swb">${codeBoxes(4, "", true)}</div></div>
+    <p class="err" id="swe" role="alert" style="text-align:center"></p>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="light" type="button" onclick="this.closest('dialog').close()">ביטול</button></div>`);
+  const done = (tok, c) => { store("hw-token", tok); HOME = null; MYCLS = null; d.close(); toast("עברת ל" + c.class); go("#/"); route(); };
+  $$("[data-sw]", d).forEach(b => b.onclick = async () => {
+    const c = others.find(x=>x.id===b.dataset.sw); $("#swe", d).textContent = "";
+    let r; try{ r = await rpcS("hw_student_switch", { p_student:c.id }); }catch(e){ $("#swe", d).textContent = errMsg(e); return; }
+    if(r.error) return $("#swe", d).textContent = r.error;
+    if(r.token) return done(r.token, c);
+    $("#swn", d).textContent = c.name; $("#swpin", d).style.display = "block"; $("#swb input", d).focus();
+    bindCode($("#swb .codebox", d), async pin => {
+      const { data, error } = await sb.rpc("hw_student_pin", { p_code:c.code, p_student:c.id, p_pin:pin });
+      if(error || data?.error || !data?.token){ $("#swe", d).textContent = error ? errMsg(error) : (data?.error || "לא הצלחנו להיכנס"); $$("#swb input", d).forEach(i=>{i.value="";i.classList.remove("on");}); $("#swb input", d).focus(); return; }
+      done(data.token, c);
+    }, true);
+  });
 }
 /* back from Google as a student: choose a 4-digit PIN, then drop the Google session (students sign in with class code + PIN) */
 function studentGoogleFinish(oa){
@@ -2951,6 +3003,7 @@ window.addEventListener("load", async () => {
   let oa = null; try{ oa = JSON.parse(sessionStorage.getItem("hw-oauth") || "null"); }catch(_){} sessionStorage.removeItem("hw-oauth");
   if(oa){
     if(!session){ toast(qp.has("error") ? "ההתחברות עם Google בוטלה. אפשר לנסות שוב או להמשיך עם מייל" : "ההתחברות עם Google לא הושלמה. נסו שוב"); }
+    else if(oa.kind === "student" && oa.purpose === "login") return studentGoogleLogin();
     else if(oa.kind === "student" && oa.pick?.id) return studentGoogleFinish(oa);
     else if(oa.kind === "teacher"){ TEACHER = null; if(!location.hash.startsWith("#/teacher")){ history.replaceState(null, "", location.pathname + "#/teacher"); } }
   }
