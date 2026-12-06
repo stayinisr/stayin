@@ -11,6 +11,17 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/homework/launch/l-1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/homework/launch/l-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/homework/launch/l-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/homework/launch/l-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/homework/launch/l-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/homework/launch/l-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/homework/launch/l-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/homework/launch/l-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/homework/launch/l-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/homework/launch/l-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/homework/launch/l-750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&family=Secular+One&family=Caveat:wght@700&display=swap">
@@ -40,6 +51,7 @@
   .logo::after{content:"";position:absolute;top:-4px;left:-4px;width:10px;height:10px;background:var(--sun);border:2px solid var(--ink)}
   .brand b{font-weight:800;font-size:19px;letter-spacing:-.02em;line-height:1;direction:ltr;display:block;text-align:right}
   .brand b span{color:var(--pri)}
+  .brand:hover,.brand:active{background:none;color:var(--ink)}
   .brand small{display:none;font-weight:500;font-size:11.5px;color:var(--muted);margin-top:3px;letter-spacing:.02em}
   header .sp{flex:1}
   #hdr{display:flex;align-items:center;gap:6px;font-size:14px}
@@ -146,14 +158,25 @@
   .clsbar{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);padding:6px 12px;margin-bottom:12px;background:var(--card)}
   .appcard{display:flex;gap:12px;align-items:center;border:2px solid var(--pri);background:var(--card);padding:12px 14px;margin-bottom:12px}
   .appcard .col{display:flex;flex-direction:column;gap:4px;align-items:stretch;flex:none}
-  #splash{position:fixed;inset:0;z-index:9999;background:#1F49D6;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .35s}
+  #splash{position:fixed;inset:0;z-index:9999;background:#1F49D6;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .4s ease}
   html.standalone #splash{display:flex}
+  #splash::before{content:"";position:absolute;inset:-2px;background:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px) 0 0/32px 32px;opacity:0;animation:spGrid .9s .1s ease-out forwards}
+  #splash::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 30%,rgba(10,25,90,.45) 100%);pointer-events:none}
+  #splash .sp-mark{position:relative;z-index:1;width:88px;height:88px;margin-bottom:22px}
+  #splash .sp-logo{position:absolute;inset:0;background:#fff;color:#1F49D6;display:grid;place-items:center;font:italic 900 56px/1 Georgia,"Times New Roman",serif;border:3px solid #0F1E3D;box-shadow:6px 6px 0 #0F1E3D;opacity:0;transform:scale(.55);animation:spPop .5s .05s cubic-bezier(.2,1.4,.4,1) forwards}
+  #splash .sp-logo span{display:block;padding:0 4px 6px;clip-path:inset(0 100% 0 0);animation:spWrite .45s .35s cubic-bezier(.6,0,.3,1) forwards}
+  #splash .sp-dot{position:absolute;top:-13px;left:-13px;width:28px;height:28px;background:#FFD23F;border:3px solid #0F1E3D;opacity:0;transform:translate(-46px,-70px) rotate(-120deg);animation:spDrop .55s .5s cubic-bezier(.3,1.5,.5,1) forwards}
+  #splash .sp-name{position:relative;z-index:1;font:800 32px/1 Rubik,Arial,sans-serif;letter-spacing:-.01em;direction:ltr;opacity:0;transform:translateY(12px);animation:spUp .45s .75s ease-out forwards}
+  #splash .sp-name span{color:#FFD23F}
+  #splash small{position:relative;z-index:1;margin-top:10px;font:500 15px/1.4 Rubik,Arial,sans-serif;color:rgba(255,255,255,.8);opacity:0;animation:spUp .45s .95s ease-out forwards}
   #splash.out{opacity:0;pointer-events:none}
-  #splash .sp-logo{position:relative;width:84px;height:84px;background:#fff;color:#1F49D6;display:grid;place-items:center;font:italic 900 52px/1 Georgia,serif;margin-bottom:8px;border:3px solid #0F1E3D}
-  #splash .sp-logo::before{content:"";position:absolute;top:-12px;left:-12px;width:26px;height:26px;background:#FFD23F;border:3px solid #0F1E3D}
-  #splash b{font:800 30px/1 Rubik,Arial,sans-serif;letter-spacing:.3px}
-  #splash b span{color:#FFD23F}
-  #splash small{font:500 15px/1.4 Rubik,Arial,sans-serif;opacity:.85}
+  #splash.out .sp-mark{transform:scale(1.12);transition:transform .4s ease-in}
+  @keyframes spGrid{to{opacity:1}}
+  @keyframes spPop{to{opacity:1;transform:none}}
+  @keyframes spWrite{to{clip-path:inset(0 0 0 0)}}
+  @keyframes spDrop{to{opacity:1;transform:none}}
+  @keyframes spUp{to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){#splash *,#splash::before{animation:none!important;opacity:1!important;transform:none!important;clip-path:none!important}}
   .appoffer ul{margin:10px 0 0;padding-inline-start:20px;line-height:1.8}
   .steps2{counter-reset:st;list-style:none;margin:12px 0 0;padding:0}
   .steps2 li{counter-increment:st;display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);line-height:1.6}
@@ -537,7 +560,7 @@
 <body>
 <script>/* the splash shows once per app launch, never on later reloads */
 (function(){ var sa = navigator.standalone===true||matchMedia("(display-mode: standalone)").matches, seen = false; try{ seen = !!sessionStorage.getItem("hw-splash"); sessionStorage.setItem("hw-splash","1"); }catch(e){} if(sa && !seen) document.documentElement.classList.add("standalone"); })();</script>
-<div id="splash" aria-hidden="true"><div class="sp-logo"><span>α</span></div><b>Alfa<span>Math</span></b><small>שיעורי בית במתמטיקה</small></div>
+<div id="splash" aria-hidden="true"><div class="sp-mark"><div class="sp-logo"><span>α</span></div><i class="sp-dot"></i></div><b class="sp-name">Alfa<span>Math</span></b><small>שיעורי בית במתמטיקה ופיזיקה</small></div>
 <header><div class="in">
   <button class="brand" id="brand"><span class="logo" aria-hidden="true">α</span><span><b>Alfa<span>Math</span></b><span class="sr">, לדף הבית</span><small>שיעורי בית במתמטיקה ופיזיקה</small></span></button>
   <div class="sp"></div>
@@ -884,9 +907,9 @@ const standalone = () => matchMedia("(display-mode: standalone)").matches || nav
 const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 /* install as an app (home screen) and turn on push: push replaces the notification emails */
 (function(){ const t0 = Date.now(); const sp = document.getElementById("splash"); if(!sp || !document.documentElement.classList.contains("standalone")) return;
-  const done = () => { sp.classList.add("out"); setTimeout(()=>sp.remove(), 400); };
+  const done = () => { sp.classList.add("out"); setTimeout(()=>sp.remove(), 450); };
   const iv = setInterval(() => { const a = document.getElementById("app"); const ready = a && a.textContent.trim() && !/^טוען/.test(a.textContent.trim());
-    if((ready && Date.now()-t0 > 700) || Date.now()-t0 > 5000){ clearInterval(iv); done(); } }, 100); })();
+    if((ready && Date.now()-t0 > 1450) || Date.now()-t0 > 5000){ clearInterval(iv); done(); } }, 100); })();
 let BIP = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); BIP = e; const c = $("#appcard"); if(c && !standalone()) appCard(); });
 addEventListener("appinstalled", () => { BIP = null; const c = $("#appcard"); if(c) c.remove(); toast("AlfaMath הותקנה. פתחו אותה מהאייקון במסך הבית והפעילו התראות"); });
