@@ -2162,7 +2162,7 @@ function tabOverview(D){
     <div class="card"><div class="hd"><h2>הכיתות שלי</h2></div><div class="bd"><div class="tiles">
       ${D.classes.map(c=>{ const sts = D.studentsOf(c.id); const avgs = sts.map(D.studentAvg).filter(x=>x!=null); const avg = avgs.length ? Math.round(avgs.reduce((s,x)=>s+x,0)/avgs.length) : null;
         return `<div class="tile" data-href="#/teacher/c/${c.id}"><div class="row"><div class="t grow">${esc(c.name)}</div>${avg!=null?gbadge(avg):""}</div>
-          <div class="tiny muted" style="margin-top:6px">${sts.length} תלמידים, ${D.asgFor(c.id).filter(a=>aState(a)==="active").length} משימות פעילות</div></div>`; }).join("") || `<p class="muted">עוד אין כיתות.</p>`}
+          <div class="tiny muted" style="margin-top:6px">${sts.length} תלמידים, ${D.asgFor(c.id).filter(a=>a.mode!=="practice" && aState(a)==="active").length} משימות פעילות</div></div>`; }).join("") || `<p class="muted">עוד אין כיתות.</p>`}
     </div></div></div>
     <div class="card"><div class="bd row" style="flex-wrap:wrap;gap:12px"><div class="grow" style="min-width:220px"><b>הנתונים שלכם</b><div class="tiny muted">קובץ אקסל עם גיליון ציונים לכל כיתה ורשימת המשימות. טוב לתעודות, לישיבות ולשמירת עותק.</div></div><button class="light sm" id="bkp">הורדת הנתונים שלי</button></div></div>`;
   $$("[data-href]", $("#tab")).forEach(el => el.onclick = () => go(el.dataset.href));
