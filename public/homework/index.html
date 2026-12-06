@@ -933,7 +933,8 @@ function renderHeader(){
   $("#themebtn").onclick = () => { const d = document.documentElement.dataset.theme !== "dark"; document.documentElement.dataset.theme = d ? "dark" : "light"; try{ localStorage.setItem("hw-theme", d ? "dark" : "light"); }catch(e){} };
   if(t){ $("#hdr").innerHTML = session ? `<button type="button" class="themebtn bellbtn" id="bell" aria-label="התראות" aria-haspopup="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bcnt" hidden></span></button><button class="ghost" onclick="logout()">יציאה</button>` : "";
     if(session){ $("#bell").onclick = e => { e.stopPropagation(); openBell(); }; refreshBell(); } }
-  else $("#hdr").innerHTML = store("hw-token") ? `<button class="ghost" onclick="studentLogout()">יציאה</button>` : "";
+  else { $("#hdr").innerHTML = store("hw-token") ? `<button type="button" class="themebtn bellbtn" id="bell" aria-label="התראות" aria-haspopup="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bcnt" hidden></span></button><button class="ghost" onclick="studentLogout()">יציאה</button>` : "";
+    if(store("hw-token")){ $("#bell").onclick = e => { e.stopPropagation(); openBell(); }; refreshSBell(); } }
 }
 
 /* ================= STUDENT ================= */
@@ -1326,6 +1327,7 @@ function studentAuth(mode, code=""){
 async function loadHome(force){
   if(HOME && !force) return HOME;
   HOME = await rpcS("hw_student_home", {});
+  setTimeout(refreshSBell);
   // students who joined before the terms checkbox existed accept once
   if(HOME && HOME.terms === false){
     const ok = await ask(`<h2>לפני שממשיכים</h2><p>כדי להמשיך להשתמש באתר צריך לאשר את <a href="https://www.alfamath.co.il/terms" target="_blank" rel="noopener">תנאי השימוש</a> ול<a href="https://www.alfamath.co.il/privacy" target="_blank" rel="noopener">מדיניות הפרטיות</a>.</p>`, "קראתי ואני מסכים/ה", "יציאה");
@@ -1997,12 +1999,29 @@ function feedRow(i, isNew){
     : { c:"var(--bad)", t:`${esc(i.sn)} דיווח שמישהו אחר נכנס לחשבון`, s:esc(i.cn), h:`#/teacher/st/${i.sid}` };
   return `<a class="bitem ${isNew?"new":""}" href="${v.h}"><span class="sq" style="background:${v.c}"></span><span class="grow"><b>${v.t}</b>${v.s?`<span class="tiny muted" style="display:block">${v.s}</span>`:""}<span class="tiny" style="display:block;color:var(--faint);margin-top:2px">${ago(i.at)}</span></span></a>`;
 }
+/* the student's bell: built from the home data (new tasks, reminders, extension answers, teacher notes and announcements) */
+function sFeed(d){
+  const it = [], now = Date.now();
+  (d.assignments||[]).forEach(a => { const h = `#/s/${a.id}`, st = a.ext?.st;
+    if(a.opened && a.is_open && !a.attempts && !a.missed) it.push({ at:a.opened, c:"var(--pri)", t:`משימה חדשה: ${esc(a.title)}`, s: a.due_at ? `להגשה ${relDue(a.due_at)}` : "אפשר להתחיל עכשיו", h });
+    if(a.is_open && a.due_at && !a.attempts && !isPast(a.due_at) && new Date(a.due_at) - now < 864e5) it.push({ at:new Date(new Date(a.due_at) - 864e5).toISOString(), c:"var(--warn,#E8A10B)", t:`תזכורת: ${esc(a.title)}`, s:`ההגשה נסגרת ${relDue(a.due_at)}. עוד לא הגשת`, h });
+    if(a.missed && (!st || st === "invited")) it.push({ at: st === "invited" ? a.ext.inv : a.due_at, c:"var(--bad)", t: st === "invited" ? `פנייה מהמורה: ${esc(a.title)}` : `"${esc(a.title)}" הסתיימה ולא הגשת`, s:"אפשר לבקש הארכה, פעם אחת, עם הסבר קצר", h });
+    if(st === "approved" && a.ext.until && !isPast(a.ext.until)) it.push({ at:a.ext.at, c:"var(--ok)", t:`ההארכה אושרה: ${esc(a.title)}`, s:`אפשר להגיש עד ${dm(a.ext.until)}`, h });
+    if(st === "declined") it.push({ at:a.ext.at, c:"var(--bad)", t:"בקשת ההארכה לא אושרה", s:`"${esc(a.title)}": הציון נשאר 0`, h });
+    if(a.last?.note) it.push({ at:a.last.at, c:"var(--pri)", t:`הערה מהמורה על "${esc(a.title)}"`, s:"לחצו כדי לקרוא", h });
+  });
+  (d.announcements||[]).forEach(n => it.push({ at:n.at, c:"var(--sun)", t:"הודעה מהמורה", s:esc(String(n.body||"").slice(0, 90)) + (String(n.body||"").length > 90 ? "…" : ""), h:"#/" }));
+  return it.filter(x => x.at && new Date(x.at) <= now && now - new Date(x.at) < 30*864e5).sort((x,y) => new Date(y.at) - new Date(x.at)).slice(0, 30);
+}
+const sCut = d => d.seen ? new Date(d.seen) : new Date(Date.now() - 3*864e5);
+function refreshSBell(){ if(!HOME || !$("#bell") || (location.hash||"").startsWith("#/teacher")) return; setBellCount(sFeed(HOME).filter(i => new Date(i.at) > sCut(HOME)).length); }
 async function openBell(){
   const old = $("#bellp"); if(old){ old.remove(); return; }
+  if(!(location.hash||"").startsWith("#/teacher")) return openSBell();
   const p = document.createElement("div"); p.id = "bellp"; p.setAttribute("role","dialog"); p.setAttribute("aria-label","התראות");
   p.innerHTML = `<div class="bph row"><b class="grow">התראות</b><span id="bpp"></span></div><div class="bpl"><p class="muted" style="padding:14px 16px;margin:0">טוען…</p></div>`;
   document.body.appendChild(p);
-  const close = e => { if(e && (p.contains(e.target) && !e.target.closest("a")) ) return; p.remove(); document.removeEventListener("click", close); removeEventListener("hashchange", close); document.removeEventListener("keydown", esc_); };
+  const close = e => { if(e && e.target instanceof Node && p.contains(e.target) && !e.target.closest("a")) return; p.remove(); document.removeEventListener("click", close); removeEventListener("hashchange", close); document.removeEventListener("keydown", esc_); };
   const esc_ = e => { if(e.key === "Escape"){ close(); $("#bell")?.focus(); } };
   setTimeout(() => { document.addEventListener("click", close); addEventListener("hashchange", close); document.addEventListener("keydown", esc_); });
   let f; try{ f = await loadFeed(true); }catch(e){ $(".bpl", p).innerHTML = `<p class="err" style="padding:14px 16px;margin:0">${esc(errMsg(e))}</p>`; return; }
@@ -2037,6 +2056,20 @@ async function tPushCard(){
   $("#tpx").onclick = () => { try{ localStorage.setItem("hw-tpush-x", String(Date.now())); }catch(e){} el.innerHTML = ""; };
   $("#tpgo").onclick = async () => { if(st === "install") return appOffer("כדי לקבל התראות לטלפון, מוסיפים את AlfaMath למסך הבית ופותחים משם.");
     try{ await tPushOn(); el.innerHTML = ""; toast("ההתראות לטלפון הופעלו"); }catch(e){ toast(errMsg(e)); } };
+}
+async function openSBell(){
+  const p = document.createElement("div"); p.id = "bellp"; p.setAttribute("role","dialog"); p.setAttribute("aria-label","התראות");
+  p.innerHTML = `<div class="bph row"><b class="grow">התראות</b></div><div class="bpl"><p class="muted" style="padding:14px 16px;margin:0">טוען…</p></div>`;
+  document.body.appendChild(p);
+  const close = e => { if(e && e.target instanceof Node && p.contains(e.target) && !e.target.closest("a")) return; p.remove(); document.removeEventListener("click", close); removeEventListener("hashchange", close); document.removeEventListener("keydown", esc_); };
+  const esc_ = e => { if(e.key === "Escape"){ close(); $("#bell")?.focus(); } };
+  setTimeout(() => { document.addEventListener("click", close); addEventListener("hashchange", close); document.addEventListener("keydown", esc_); });
+  let d; try{ d = await loadHome(true); }catch(e){ $(".bpl", p).innerHTML = `<p class="err" style="padding:14px 16px;margin:0">${esc(errMsg(e))}</p>`; return; }
+  const items = sFeed(d), cut = sCut(d);
+  $(".bpl", p).innerHTML = items.length ? items.map(i => `<a class="bitem ${new Date(i.at) > cut ? "new" : ""}" href="${i.h}"><span class="sq" style="background:${i.c}"></span><span class="grow"><b>${i.t}</b>${i.s?`<span class="tiny muted" style="display:block">${i.s}</span>`:""}<span class="tiny" style="display:block;color:var(--faint);margin-top:2px">${ago(i.at)}</span></span></a>`).join("")
+    : `<div class="empty" style="padding:22px 16px"><b>אין התראות</b>משימה חדשה, תזכורת לפני הגשה או הודעה מהמורה יופיעו כאן.</div>`;
+  setBellCount(0);
+  rpcS("hw_student_notif_seen", {}).then(t => { if(HOME && t) HOME.seen = t; }, () => {});
 }
 /* shared teacher data */
 async function loadAll(){
