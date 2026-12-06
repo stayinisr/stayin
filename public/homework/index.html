@@ -161,6 +161,8 @@
   .steps2 .ic{display:inline-block;vertical-align:-4px;border:1px solid var(--line-2);padding:1px 5px;margin:0 2px}
   .subappbar{display:flex;gap:12px;align-items:center;border:2px dashed var(--pri);padding:10px 14px;margin-top:14px}
   .btnlike{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+  .ntrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)} .ntrow:first-child{padding-top:0} .ntrow:last-child{border-bottom:0;padding-bottom:0}
+  .ok-t{color:var(--ok);font-weight:700}
   .sumlist{margin:16px 0 0;padding:0 18px 0 0;display:grid;gap:6px;font-size:15px;line-height:1.5}
   .miss-row{display:flex;align-items:center;gap:10px;padding:10px 20px;border-top:1px solid var(--line)}
   .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1.5px solid var(--pri);margin-bottom:6px}
@@ -980,19 +982,23 @@ async function pushEnable(){
 async function notifyCard(){
   const el = $("#ntf"); if(!el) return;
   let st; try{ st = await rpcS("hw_student_notify_get", {}); }catch(e){ el.innerHTML = `<p class="err">${esc(errMsg(e))}</p>`; return; }
-  const sub = await pushSub().catch(()=>null);
-  const pushRow = !pushOK()
-    ? (isIOS() && !standalone()
-      ? `<div class="info" style="margin:12px 0 0"><b>התראות לאייפון:</b> קודם מתקינים את AlfaMath כאפליקציה. <button class="ghost sm" id="pins" type="button">איך מתקינים</button></div>` + `<div hidden><b>התראות לאייפון:</b> לוחצים על כפתור השיתוף <b>⎙</b> בתחתית ספארי, בוחרים <b>"הוספה למסך הבית"</b>, פותחים את AlfaMath מהאייקון החדש ונכנסים שוב לכאן.</div>`
-      : `<p class="muted small" style="margin:12px 0 0">הדפדפן הזה לא תומך בהתראות. אפשר לנסות בכרום.</p>`)
-    : sub ? `<div class="row" style="margin-top:12px"><span class="chip ok">התראות בטלפון פעילות</span><div class="grow"></div><button class="ghost sm" id="poff">כיבוי</button></div>${st?.has_email?`<label class="chk" style="margin-top:10px"><input type="checkbox" id="nalso" ${st.email_also?"checked":""}><span>לקבל גם מייל על כל משימה, בנוסף להתראה</span></label>`:""}<div hidden></div>`
-          : `<button class="primary wide" id="pon" style="margin-top:12px">הפעלת התראות בטלפון</button>`;
-  el.innerHTML = `${st?.has_email ? `<label class="chk" style="margin-top:0"><input type="checkbox" id="nem" ${st.email_on?"checked":""}><span>מייל על משימה חדשה ותזכורת יום לפני ההגשה<span class="tiny muted" style="display:block">כשההתראות בטלפון פעילות, נשלחת התראה במקום מייל</span></span></label>` : `<p class="muted small" style="margin:0">לחשבון אין מייל, אז אין התראות במייל.</p>`}${pushRow}`;
-  const nem = $("#nem"); if(nem) nem.onchange = async () => { try{ await rpcS("hw_student_notify_set", { p_email:nem.checked }); toast(nem.checked ? "מיילים הופעלו" : "מיילים כובו"); }catch(e){ toast(errMsg(e)); nem.checked = !nem.checked; } };
-  const on = $("#pon"); if(on) on.onclick = () => appOffer();
-  const pins = $("#pins"); if(pins) pins.onclick = () => appOffer();
-  const nalso = $("#nalso"); if(nalso) nalso.onchange = async () => { try{ await rpcS("hw_student_notify_also", { p_on:nalso.checked }); toast(nalso.checked ? "תקבלו גם התראה וגם מייל" : "מעכשיו רק התראות בטלפון"); }catch(e){ toast(errMsg(e)); nalso.checked = !nalso.checked; } };
-  const off = $("#poff"); if(off) off.onclick = async () => { try{ const s2 = await pushSub(); if(s2){ await rpcS("hw_student_push_remove", { p_endpoint:s2.endpoint }); await s2.unsubscribe(); } toast("ההתראות בטלפון כובו"); }catch(e){ toast(errMsg(e)); } notifyCard(); };
+  const sub = pushOK() ? await pushSub().catch(()=>null) : null;
+  const canHere = pushOK() || (isIOS() && !standalone());
+  /* email counts as on when it will actually be sent: always, or only while no phone alerts exist */
+  const mailOn = !!st?.has_email && st.email_on && (st.email_also || !st.push);
+  const row = (title, on, btnId, btn, note) => `<div class="ntrow"><div class="grow"><b>${title}</b><div class="small ${on?"ok-t":"muted"}">${on?"✓ פעילות":"כבויות"}</div>${note?`<div class="tiny muted">${note}</div>`:""}</div>${btn?`<button class="${on?"light":"primary"} sm" id="${btnId}" type="button">${btn}</button>`:""}</div>`;
+  el.innerHTML =
+    row("התראות בטלפון", !!sub, "nph", canHere ? (sub ? "כיבוי" : (pushOK() ? "הפעלה" : "איך מפעילים")) : "", !canHere ? "הדפדפן הזה לא תומך בהתראות. אפשר לפתוח את האתר בכרום." : (!sub && isIOS() && !standalone() ? "באייפון קודם מתקינים את AlfaMath במסך הבית." : "")) +
+    row("התראות במייל", mailOn, "nml", st?.has_email ? (mailOn ? "כיבוי" : "הפעלה") : "", st?.has_email ? "" : "לחשבון אין מייל.");
+  const ph = $("#nph"); if(ph) ph.onclick = async () => {
+    if(!sub) return appOffer();
+    busy(ph, true); try{ await rpcS("hw_student_push_remove", { p_endpoint:sub.endpoint }); await sub.unsubscribe(); toast("ההתראות בטלפון כובו"); }catch(e){ toast(errMsg(e)); } notifyCard(); };
+  const ml = $("#nml"); if(ml) ml.onclick = async () => {
+    busy(ml, true);
+    try{ if(mailOn){ if(st.push) await rpcS("hw_student_notify_also", { p_on:false }); else await rpcS("hw_student_notify_set", { p_email:false }); toast("ההתראות במייל כובו"); }
+         else { await rpcS("hw_student_notify_also", { p_on:true }); toast("ההתראות במייל הופעלו"); } }
+    catch(e){ toast(errMsg(e)); }
+    notifyCard(); };
 }
 async function studentMe(){
   if(!store("hw-token")) return studentAuth("login");
