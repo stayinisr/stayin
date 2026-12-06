@@ -146,6 +146,20 @@
   .clsbar{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);padding:6px 12px;margin-bottom:12px;background:var(--card)}
   .appcard{display:flex;gap:12px;align-items:center;border:2px solid var(--pri);background:var(--card);padding:12px 14px;margin-bottom:12px}
   .appcard .col{display:flex;flex-direction:column;gap:4px;align-items:stretch;flex:none}
+  #splash{position:fixed;inset:0;z-index:9999;background:#1F49D6;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .35s}
+  html.standalone #splash{display:flex}
+  #splash.out{opacity:0;pointer-events:none}
+  #splash .sp-logo{position:relative;width:84px;height:84px;background:#fff;color:#1F49D6;display:grid;place-items:center;font:italic 900 52px/1 Georgia,serif;margin-bottom:8px;border:3px solid #0F1E3D}
+  #splash .sp-logo::before{content:"";position:absolute;top:-12px;left:-12px;width:26px;height:26px;background:#FFD23F;border:3px solid #0F1E3D}
+  #splash b{font:800 30px/1 Rubik,Arial,sans-serif;letter-spacing:.3px}
+  #splash b span{color:#FFD23F}
+  #splash small{font:500 15px/1.4 Rubik,Arial,sans-serif;opacity:.85}
+  .appoffer ul{margin:10px 0 0;padding-inline-start:20px;line-height:1.8}
+  .steps2{counter-reset:st;list-style:none;margin:12px 0 0;padding:0}
+  .steps2 li{counter-increment:st;display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);line-height:1.6}
+  .steps2 li::before{content:counter(st);flex:none;width:28px;height:28px;display:grid;place-items:center;background:var(--ink);color:var(--card);font-weight:800}
+  .steps2 .ic{display:inline-block;vertical-align:-4px;border:1px solid var(--line-2);padding:1px 5px;margin:0 2px}
+  .subappbar{display:flex;gap:12px;align-items:center;border:2px dashed var(--pri);padding:10px 14px;margin-top:14px}
   .sumlist{margin:16px 0 0;padding:0 18px 0 0;display:grid;gap:6px;font-size:15px;line-height:1.5}
   .miss-row{display:flex;align-items:center;gap:10px;padding:10px 20px;border-top:1px solid var(--line)}
   .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1.5px solid var(--pri);margin-bottom:6px}
@@ -518,6 +532,8 @@
 </style>
 </head>
 <body>
+<script>if(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches)document.documentElement.classList.add("standalone");</script>
+<div id="splash" aria-hidden="true"><div class="sp-logo"><span>α</span></div><b>Alfa<span>Math</span></b><small>שיעורי בית במתמטיקה</small></div>
 <header><div class="in">
   <button class="brand" id="brand"><span class="logo" aria-hidden="true">α</span><span><b>Alfa<span>Math</span></b><span class="sr">, לדף הבית</span><small>שיעורי בית במתמטיקה ופיזיקה</small></span></button>
   <div class="sp"></div>
@@ -545,7 +561,7 @@ function go(h){ if(location.hash===h) route(); else location.hash=h; }
 function toastAction(msg, label, fn, ms=7000){ $$(".toast").forEach(x=>x.remove()); const t=document.createElement("div"); t.className="toast act"; t.setAttribute("role","status"); t.innerHTML=`<span></span><button type="button"></button>`; t.firstChild.textContent=msg; const b=t.lastChild; b.textContent=label; b.onclick=()=>{ t.remove(); fn(); }; document.body.appendChild(t); setTimeout(()=>t.remove(),ms); }
 function toast(msg){ $$(".toast").forEach(x=>x.remove()); const t=document.createElement("div"); t.className="toast"; t.setAttribute("role","status"); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
 function math(el){ if(!el || !window.renderMathInElement) return; try{ renderMathInElement(el,{delimiters:[{left:"$$",right:"$$",display:true},{left:"\\[",right:"\\]",display:true},{left:"$",right:"$",display:false},{left:"\\(",right:"\\)",display:false}],throwOnError:false}); }catch(e){} }
-function store(k,v){ try{ if(v===undefined) return JSON.parse(localStorage.getItem(k)||"null"); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(v)); }catch(e){ return null; } }
+function store(k,v){ try{ if(k === "hw-token" && v && v !== localStorage.getItem(k)?.replace(/"/g,"")) sessionStorage.setItem("hw-just-in", "1"); }catch(_){} try{ if(v===undefined) return JSON.parse(localStorage.getItem(k)||"null"); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(v)); }catch(e){ return null; } }
 const errMsg = e => (e?.message || String(e));
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=="x"?r:(r&3|8)).toString(16);}));
 const pad = n => String(n).padStart(2,"0");
@@ -859,11 +875,69 @@ const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.p
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 /* install as an app (home screen) and turn on push: push replaces the notification emails */
+(function(){ const t0 = Date.now(); const sp = document.getElementById("splash"); if(!sp || !document.documentElement.classList.contains("standalone")) return;
+  const done = () => { sp.classList.add("out"); setTimeout(()=>sp.remove(), 400); };
+  const iv = setInterval(() => { const a = document.getElementById("app"); const ready = a && a.textContent.trim() && !/^טוען/.test(a.textContent.trim());
+    if((ready && Date.now()-t0 > 700) || Date.now()-t0 > 5000){ clearInterval(iv); done(); } }, 100); })();
 let BIP = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); BIP = e; const c = $("#appcard"); if(c && !standalone()) appCard(); });
 addEventListener("appinstalled", () => { BIP = null; const c = $("#appcard"); if(c) c.remove(); toast("AlfaMath הותקנה. פתחו אותה מהאייקון במסך הבית והפעילו התראות"); });
 const mobile = () => /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-function iosInstallHelp(){
+const SHARE_IC = `<span class="ic" aria-label="כפתור שיתוף"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg></span>`;
+function devInfo(){ const U = navigator.userAgent, ios = isIOS(), android = /Android/.test(U);
+  const inapp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|WhatsApp|Snapchat|TikTok|musical_ly|GSA\//.test(U) || (android && /; wv\)/.test(U));
+  const br = ios ? (/CriOS/.test(U) ? "chrome" : /FxiOS|EdgiOS|OPiOS/.test(U) ? "other" : "safari") : /SamsungBrowser/.test(U) ? "samsung" : "chrome";
+  return { ios, android, inapp, br }; }
+function installSteps(){ const d = devInfo(), last = "פותחים את <b>AlfaMath</b> מהאייקון החדש במסך הבית ומאשרים <b>התראות</b>";
+  if(d.inapp) return { title: "קודם פותחים בדפדפן", note: "מתוך וואטסאפ, אינסטגרם ואפליקציות דומות אי אפשר להתקין. פותחים את הקישור בדפדפן ומשם ממשיכים.",
+    steps: d.ios ? ["לוחצים על <b>⋯</b> או על סמל המצפן בפינת המסך", "בוחרים <b>\"פתיחה בספארי\"</b>", "בספארי נכנסים לאתר ולוחצים שוב על \"התקנה\""]
+                 : ["לוחצים על <b>⋮</b> בפינה העליונה", "בוחרים <b>\"פתיחה בכרום\"</b> או <b>\"פתיחה בדפדפן\"</b>", "בדפדפן נכנסים לאתר ולוחצים שוב על \"התקנה\""] };
+  if(d.ios && d.br === "safari") return { title: "התקנה באייפון (ספארי)", steps: [`לוחצים על כפתור השיתוף ${SHARE_IC} בתחתית המסך. לא רואים אותו? לוחצים קודם על <b>⋯</b>`, "גוללים מטה ובוחרים <b>\"הוספה למסך הבית\"</b>", "לוחצים <b>\"הוספה\"</b> בפינה העליונה", last] };
+  if(d.ios) return { title: "התקנה באייפון", steps: [`לוחצים על כפתור השיתוף ${SHARE_IC} ליד שורת הכתובת למעלה`, "בוחרים <b>\"הוספה למסך הבית\"</b>", "לוחצים <b>\"הוספה\"</b>", last] };
+  if(d.br === "samsung") return { title: "התקנה בסמסונג", steps: ["לוחצים על התפריט <b>☰</b> בתחתית המסך", "בוחרים <b>\"הוסף דף אל\"</b> ואז <b>\"מסך הבית\"</b>", "מאשרים <b>\"הוספה\"</b>", last] };
+  return { title: "התקנה באנדרואיד", steps: ["לוחצים על <b>⋮</b> בפינה העליונה של כרום", "בוחרים <b>\"התקנת אפליקציה\"</b> או <b>\"הוספה למסך הבית\"</b>", "מאשרים <b>\"התקנה\"</b>", last] };
+}
+/* ask once whether to keep the emails too; default: alerts only */
+function askEmailAlso(d){
+  const box = $("#aob", d); if(!box) return;
+  box.innerHTML = `<h2>ההתראות פעילות ✓</h2><p class="muted" style="margin:4px 0 14px">מעכשיו נודיע לך כאן בטלפון. לקבל גם מייל על כל משימה?</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><button class="primary" id="ao1" type="button">רק התראות</button><button class="light" id="ao2" type="button">גם במייל</button></div>`;
+  const set = async on => { try{ await rpcS("hw_student_notify_also", { p_on:on }); }catch(_){} d.close(); toast(on ? "תקבלו גם התראה וגם מייל" : "מעכשיו רק התראות בטלפון"); const n = $("#ntf"); if(n) notifyCard(); };
+  $("#ao1", d).onclick = () => set(false); $("#ao2", d).onclick = () => set(true);
+}
+/* the "AlfaMath on your phone" offer: install, then alerts */
+async function appOffer(why){
+  const d = sheet(`<div id="aob" class="appoffer"></div>`); const box = $("#aob", d);
+  const head = `<h2>${standalone()?"להפעיל התראות?":"AlfaMath בטלפון, כמו אפליקציה"}</h2>${why?`<p class="small" style="margin:4px 0 0">${why}</p>`:""}
+    <ul class="small"><li>התראה ברגע שיש משימה חדשה</li><li>תזכורת לפני שההגשה נסגרת</li><li>כניסה בלחיצה מהמסך הראשי, בלי לחפש את האתר</li></ul>`;
+  const later = `<button class="ghost" type="button" onclick="this.closest('dialog').close()">אחר כך</button>`;
+  const enable = async btn => { busy(btn, true); try{ await pushEnable(); askEmailAlso(d); }catch(e){ toast(e.message || errMsg(e)); busy(btn, false); } };
+  if(standalone()){
+    const sub = pushOK() ? await pushSub().catch(()=>null) : null;
+    if(sub){ box.innerHTML = `<h2>ההתראות כבר פעילות ✓</h2><div class="row" style="margin-top:14px;justify-content:flex-end"><button class="primary" type="button" onclick="this.closest('dialog').close()">סגירה</button></div>`; return; }
+    box.innerHTML = `${head}<div class="row" style="margin-top:16px;justify-content:flex-end;gap:8px">${later}<button class="primary" id="aoe" type="button">הפעלת התראות</button></div>`;
+    $("#aoe", d).onclick = e => enable(e.currentTarget); return;
+  }
+  if(BIP){
+    box.innerHTML = `${head}<div class="row" style="margin-top:16px;justify-content:flex-end;gap:8px">${later}<button class="primary" id="aoi" type="button">התקנת האפליקציה</button></div>`;
+    $("#aoi", d).onclick = async () => { const e = BIP; BIP = null; e.prompt(); let ok = false; try{ ok = (await e.userChoice).outcome === "accepted"; }catch(_){} 
+      if(ok){ box.innerHTML = `<h2>מותקן ✓</h2><p style="margin:6px 0 0">עכשיו פותחים את <b>AlfaMath</b> מהאייקון במסך הבית ומאשרים התראות.</p>${pushOK()?`<p class="small muted" style="margin:12px 0 6px">או להפעיל התראות כבר עכשיו:</p><button class="primary wide" id="aoe" type="button">הפעלת התראות</button>`:""}`; const b = $("#aoe", d); if(b) b.onclick = e2 => enable(e2.currentTarget); }
+      else d.close(); };
+    return;
+  }
+  const g = installSteps(), dv = devInfo();
+  const direct = !dv.ios && !dv.inapp && pushOK();
+  box.innerHTML = `${head}<h3 style="margin:16px 0 0">${g.title}</h3>${g.note?`<p class="small muted" style="margin:4px 0 0">${g.note}</p>`:""}
+    <ol class="steps2">${g.steps.map(x=>`<li><span>${x}</span></li>`).join("")}</ol>
+    ${direct?`<p class="small muted" style="margin:12px 0 6px">באנדרואיד אפשר גם להפעיל התראות בלי להתקין:</p><button class="light wide" id="aoe" type="button">הפעלת התראות עכשיו</button>`:""}
+    <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="primary" type="button" onclick="this.closest('dialog').close()">הבנתי</button></div>`;
+  const b = $("#aoe", d); if(b) b.onclick = e => enable(e.currentTarget);
+}
+/* should we still offer the app on this device? */
+async function appWanted(){ if(!mobile() && !standalone()) return false; if(!standalone()) return true;
+  if(!pushOK() || Notification.permission === "denied") return false; return !(await pushSub().catch(()=>null)); }
+function iosInstallHelp(){ return appOffer(); }
+function iosInstallHelpOld(){
   sheet(`<h2>התקנת AlfaMath באייפון</h2>
     <ol class="steps" style="margin:10px 0 0;padding-inline-start:22px;line-height:1.9">
       <li>לוחצים על כפתור <b>השיתוף</b> <span aria-hidden="true">⎙</span> (בספארי הוא בתחתית המסך, בכרום למעלה).</li>
@@ -880,21 +954,13 @@ async function appCard(){
   if(Date.now() - dis < 7*864e5) return hide();
   const card = (title, text, btn) => host.innerHTML = `<div class="appcard"><div class="grow"><b>${title}</b><div class="small muted">${text}</div></div><div class="col">${btn}<button class="ghost sm" id="apx" type="button">לא עכשיו</button></div></div>`;
   const bindX = () => { $("#apx").onclick = () => { try{ localStorage.setItem("hw-app-dismiss", Date.now()); }catch(_){} hide(); }; };
-  if(standalone()){
-    if(!pushOK() || Notification.permission === "denied") return hide();
-    const sub = await pushSub().catch(()=>null); if(sub) return hide();
-    card("להפעיל התראות?", "נודיע לך כאן על משימה חדשה ולפני שההגשה נסגרת.", `<button class="primary sm" id="apon" type="button">הפעלה</button>`); bindX();
-    $("#apon").onclick = async () => { busy($("#apon"), true); try{ await pushEnable(); toast("ההתראות הופעלו"); hide(); }catch(e){ toast(e.message || errMsg(e)); busy($("#apon"), false); } };
-    return;
-  }
-  if(!mobile()) return hide();
-  if(BIP){
-    card("להתקין את AlfaMath כאפליקציה?", "אייקון במסך הבית והתראות על משימות חדשות.", `<button class="primary sm" id="apin" type="button">התקנה</button>`); bindX();
-    $("#apin").onclick = async () => { const e = BIP; BIP = null; e.prompt(); try{ await e.userChoice; }catch(_){} appCard(); };
-  } else if(isIOS()){
-    card("להתקין את AlfaMath כאפליקציה?", "אייקון במסך הבית והתראות על משימות חדשות.", `<button class="primary sm" id="apio" type="button">איך מתקינים</button>`); bindX();
-    $("#apio").onclick = iosInstallHelp;
-  } else hide();
+  if(!(await appWanted())) return hide();
+  if(standalone()) card("להפעיל התראות?", "נודיע לך כאן ברגע שיש משימה חדשה, ולפני שההגשה נסגרת.", `<button class="primary sm" id="apgo" type="button">הפעלה</button>`);
+  else card("AlfaMath בטלפון, כמו אפליקציה", "התראה על כל משימה חדשה, וכניסה בלחיצה מהמסך הראשי.", `<button class="primary sm" id="apgo" type="button">${BIP?"התקנה":"איך מתקינים"}</button>`);
+  bindX(); $("#apgo").onclick = () => appOffer();
+  /* right after signing in: offer it once, as a sheet */
+  let just = null; try{ just = sessionStorage.getItem("hw-just-in"); sessionStorage.removeItem("hw-just-in"); }catch(_){}
+  if(just) setTimeout(() => appOffer(standalone() ? "כדי לא לפספס משימות, כדאי להפעיל התראות. זה לוקח שנייה." : "כדי לא לפספס משימות, כדאי להתקין את האתר כאפליקציה. זה לוקח חצי דקה."), 600);
 }
 async function pushSub(){ if(!pushOK()) return null; const reg = await navigator.serviceWorker.getRegistration("/"); return reg ? reg.pushManager.getSubscription() : null; }
 async function pushEnable(){
@@ -911,13 +977,15 @@ async function notifyCard(){
   const sub = await pushSub().catch(()=>null);
   const pushRow = !pushOK()
     ? (isIOS() && !standalone()
-      ? `<div class="info" style="margin:12px 0 0"><b>התראות לאייפון:</b> לוחצים על כפתור השיתוף <b>⎙</b> בתחתית ספארי, בוחרים <b>"הוספה למסך הבית"</b>, פותחים את AlfaMath מהאייקון החדש ונכנסים שוב לכאן.</div>`
+      ? `<div class="info" style="margin:12px 0 0"><b>התראות לאייפון:</b> קודם מתקינים את AlfaMath כאפליקציה. <button class="ghost sm" id="pins" type="button">איך מתקינים</button></div>` + `<div hidden><b>התראות לאייפון:</b> לוחצים על כפתור השיתוף <b>⎙</b> בתחתית ספארי, בוחרים <b>"הוספה למסך הבית"</b>, פותחים את AlfaMath מהאייקון החדש ונכנסים שוב לכאן.</div>`
       : `<p class="muted small" style="margin:12px 0 0">הדפדפן הזה לא תומך בהתראות. אפשר לנסות בכרום.</p>`)
-    : sub ? `<div class="row" style="margin-top:12px"><span class="chip ok">התראות בטלפון פעילות</span><div class="grow"></div><button class="ghost sm" id="poff">כיבוי</button></div>`
+    : sub ? `<div class="row" style="margin-top:12px"><span class="chip ok">התראות בטלפון פעילות</span><div class="grow"></div><button class="ghost sm" id="poff">כיבוי</button></div>${st?.has_email?`<label class="chk" style="margin-top:10px"><input type="checkbox" id="nalso" ${st.email_also?"checked":""}><span>לקבל גם מייל על כל משימה, בנוסף להתראה</span></label>`:""}<div hidden></div>`
           : `<button class="primary wide" id="pon" style="margin-top:12px">הפעלת התראות בטלפון</button>`;
   el.innerHTML = `${st?.has_email ? `<label class="chk" style="margin-top:0"><input type="checkbox" id="nem" ${st.email_on?"checked":""}><span>מייל על משימה חדשה ותזכורת יום לפני ההגשה<span class="tiny muted" style="display:block">כשההתראות בטלפון פעילות, נשלחת התראה במקום מייל</span></span></label>` : `<p class="muted small" style="margin:0">לחשבון אין מייל, אז אין התראות במייל.</p>`}${pushRow}`;
   const nem = $("#nem"); if(nem) nem.onchange = async () => { try{ await rpcS("hw_student_notify_set", { p_email:nem.checked }); toast(nem.checked ? "מיילים הופעלו" : "מיילים כובו"); }catch(e){ toast(errMsg(e)); nem.checked = !nem.checked; } };
-  const on = $("#pon"); if(on) on.onclick = async () => { busy(on, true); try{ await pushEnable(); toast("ההתראות הופעלו"); }catch(e){ toast(e.message || errMsg(e)); } busy(on, false); notifyCard(); };
+  const on = $("#pon"); if(on) on.onclick = () => appOffer();
+  const pins = $("#pins"); if(pins) pins.onclick = () => appOffer();
+  const nalso = $("#nalso"); if(nalso) nalso.onchange = async () => { try{ await rpcS("hw_student_notify_also", { p_on:nalso.checked }); toast(nalso.checked ? "תקבלו גם התראה וגם מייל" : "מעכשיו רק התראות בטלפון"); }catch(e){ toast(errMsg(e)); nalso.checked = !nalso.checked; } };
   const off = $("#poff"); if(off) off.onclick = async () => { try{ const s2 = await pushSub(); if(s2){ await rpcS("hw_student_push_remove", { p_endpoint:s2.endpoint }); await s2.unsubscribe(); } toast("ההתראות בטלפון כובו"); }catch(e){ toast(errMsg(e)); } notifyCard(); };
 }
 async function studentMe(){
@@ -1469,6 +1537,9 @@ function showForm(body, a){
     a.attempts = r.attempt; a.started_at = null; a.solution_viewed = false; a.next_new = !!a.reroll; a.qAtt = a.reroll ? a.qAtt : null;
     if(auto) toast("הזמן נגמר. התשובות נשלחו");
     showReview(body, a, { score:r.score, max:r.max, results:r.results, answers:ans, at:new Date().toISOString() }, true);
+    appWanted().then(w => { if(!w) return; let dis = 0; try{ dis = +localStorage.getItem("hw-app-dismiss") || 0; }catch(_){} if(Date.now() - dis < 7*864e5) return;
+      body.insertAdjacentHTML("beforeend", `<div class="subappbar"><div class="grow small"><b>רוצה לדעת מיד על המשימה הבאה?</b><br>${standalone()?"מפעילים התראות בטלפון.":"מתקינים את AlfaMath כאפליקציה ומקבלים התראה."}</div><button class="primary sm" id="subapp" type="button">${standalone()?"הפעלה":"להתקנה"}</button></div>`);
+      const b = $("#subapp"); if(b) b.onclick = () => appOffer(); });
     setTimeout(async () => { try{ await loadHome(true); checkBadges(true); }catch(e){} }, 1600);
   };
   $("#sub").onclick = async () => {
