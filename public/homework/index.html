@@ -577,6 +577,14 @@
   .xreason{margin-top:8px;padding:8px 12px;background:var(--soft);border-inline-start:3px solid var(--line-2);font-size:14px}
   #bellp .bph{gap:8px;align-items:center}
   .appcard .ghost{padding:6px 8px}
+  .clsgrp{border-top:1px solid var(--line)}
+  .clsh{display:flex;align-items:center;gap:10px;width:100%;padding:14px 20px;border:0;background:transparent;color:var(--ink);font-weight:400;text-align:start}
+  .clsh:hover{background:var(--soft);color:var(--ink)}
+  .clsh .chev{transform:rotate(-90deg);transition:transform .2s}
+  .clsgrp.open .clsh .chev{transform:rotate(90deg)}
+  .clsgrp.open .clsh{background:var(--soft)}
+  .clsb{display:none}.clsgrp.open .clsb{display:block}
+  .clsb .endrow,.clsb .alert-row{padding-inline-start:34px}
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -2125,23 +2133,31 @@ function tabOverview(D){
       ${ask&&x.reason?`<div class="xreason">"${esc(x.reason)}"</div>`:""}
       <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">${ask?`<button class="primary sm" data-xok="${x.aid}|${x.sid}" data-n="${esc(x.sn)}">אישור הארכה</button><button class="light sm" data-xno="${x.aid}|${x.sid}" data-n="${esc(x.sn)}">דחייה</button>`
         :`<button class="primary sm" data-xok="${x.aid}|${x.sid}" data-n="${esc(x.sn)}">הארכה נוספת</button><button class="light sm" data-xzero="${x.aid}|${x.sid}" data-n="${esc(x.sn)}">סגירה עם 0</button>`}</div></div></div></div>`); });
-  const endedRow = a => { const sts = stsOf(a).filter(s=>!(new Date(s.created_at) >= new Date(a.due_at)));
+  const endedRow = (a, cid) => { const sts = (cid ? D.studentsOf(cid) : stsOf(a)).filter(s=>!(new Date(s.created_at) >= new Date(a.due_at)));
     const subs = sts.map(s=>D.last[s.id+"|"+a.id]).filter(Boolean), miss = sts.filter(s=>!D.last[s.id+"|"+a.id]);
     const av = subs.length ? Math.round(subs.reduce((t,x)=>t+D.eff(x),0)/subs.length) : null;
     return `<div class="endrow" data-a="${a.id}"><div class="row" style="gap:12px;align-items:flex-start"><span class="sq" style="margin-top:7px;background:${miss.length?"var(--warn,#E8A10B)":"var(--ok)"}"></span>
-      <div class="grow"><div style="font-weight:800">${esc(a.title)}</div><div class="tiny muted">${esc(clsNames(a))}, הסתיימה ${ago(a.due_at)}</div>
+      <div class="grow"><div style="font-weight:800">${esc(a.title)}</div><div class="tiny muted">${cid?"":esc(clsNames(a))+", "}הסתיימה ${ago(a.due_at)}</div>
         <div class="endst"><span><b>${subs.length}/${sts.length}</b> הגישו</span>${av!=null?`<span>ממוצע <b>${av}</b></span>`:""}${miss.length?`<span class="bad">${miss.length} לא הגישו</span>`:`<span class="good">כולם הגישו</span>`}</div>
         ${miss.length?`<div class="tiny muted" style="margin-top:4px">${miss.slice(0,4).map(s=>esc(s.display_name)).join(", ")}${miss.length>4?` ועוד ${miss.length-4}`:""}. נחשבים 0 בממוצע.</div>`:""}
         <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="primary sm" data-go="#/teacher/a/${a.id}?tab=results">לתוצאות</button>${miss.length?`<button class="light sm" data-nudge="${a.id}">פנייה ל-${miss.length} שלא הגישו</button>`:""}<button class="light sm" data-rev="${a.id}">סיימתי לעבור</button></div></div></div></div>`; };
-  const activeRow = a => { const sts = stsOf(a), n = sts.filter(s=>D.last[s.id+"|"+a.id]).length, p = sts.length ? pct(n, sts.length) : 0, sch = aState(a)==="sched";
+  const activeRow = (a, cid) => { const sts = cid ? D.studentsOf(cid) : stsOf(a), n = sts.filter(s=>D.last[s.id+"|"+a.id]).length, p = sts.length ? pct(n, sts.length) : 0, sch = aState(a)==="sched";
     return `<div class="alert-row" data-href="#/teacher/a/${a.id}${sch?"":"?tab=results"}">${dateTile(a.due_at)}<div class="grow"><div style="font-weight:800">${esc(a.title)} ${sch?`<span class="chip warn">ייפתח ${dm(a.opens_at)}</span>`:""}</div>
-      <div class="tiny muted">${esc(clsNames(a))}${sch?"":`, הגישו ${n} מתוך ${sts.length}`}, ${a.due_at?relDue(a.due_at):"ללא מועד סיום"}</div>${sch||!sts.length?"":`<div class="meter ${p<50?"lo":""}" style="margin-top:6px"><i style="width:${p}%"></i></div>`}</div>${IC.chev}</div>`; };
+      <div class="tiny muted">${[cid?"":esc(clsNames(a)), sch?"":`הגישו ${n} מתוך ${sts.length}`, a.due_at?relDue(a.due_at):"ללא מועד סיום"].filter(Boolean).join(", ")}</div>${sch||!sts.length?"":`<div class="meter ${p<50?"lo":""}" style="margin-top:6px"><i style="width:${p}%"></i></div>`}</div>${IC.chev}</div>`; };
+  /* with more than one class, the lists fold by class: tap a class to open it in place */
+  const OPEN = window.OVOPEN || (window.OVOPEN = new Set());
+  const byClass = (list, rowFn, key, extra) => { const groups = D.classes.map(c=>({ c, items:list.filter(a=>a.hw_assignment_classes.some(x=>x.class_id===c.id)) })).filter(g=>g.items.length);
+    if(groups.length <= 1) return list.map(a=>rowFn(a, groups[0]?.c.id)).join("");
+    return groups.map(g=>{ const k = key+g.c.id, open = OPEN.has(k), ex = extra ? extra(g) : "";
+      return `<div class="clsgrp ${open?"open":""}"><button type="button" class="clsh" data-grp="${k}" aria-expanded="${open}"><span class="grow"><b>${esc(g.c.name)}</b>${ex?`<span class="tiny muted" style="display:block">${ex}</span>`:""}</span><span class="chip">${g.items.length}</span>${IC.chev}</button><div class="clsb">${g.items.map(a=>rowFn(a, g.c.id)).join("")}</div></div>`; }).join(""); };
+  const endedExtra = g => { const m = g.items.reduce((t,a)=>t+D.studentsOf(g.c.id).filter(s=>D.isMissed(s,a)).length, 0); return m ? `${m} הגשות חסרות` : "כולם הגישו"; };
+  const activeExtra = g => { const due = g.items.filter(a=>a.due_at && aState(a)==="active").sort((x,y)=>new Date(x.due_at)-new Date(y.due_at))[0]; return due ? `הקרובה ${relDue(due.due_at)}` : ""; };
   $("#tab").innerHTML = `<div id="tpush"></div>
     <div class="card key" id="todoc" ${todoL.length?"":"hidden"}><div class="hd"><h2>דורש טיפול</h2><span class="chip bad">${todoL.length||""}</span></div><div id="todol">${todoL.join("")}</div></div>
-    ${ended.length?`<div class="card key endcard" id="endc"><div class="hd"><h2>הסתיימו, מחכות לסקירה</h2><span class="chip sun">${ended.length}</span></div><div id="endl">${ended.map(endedRow).join("")}</div>
+    ${ended.length?`<div class="card key endcard" id="endc"><div class="hd"><h2>הסתיימו, מחכות לסקירה</h2><span class="chip sun">${ended.length}</span></div><div id="endl">${byClass(ended, endedRow, "e", endedExtra)}</div>
       <div class="tiny muted" style="padding:10px 20px 14px">משימה יורדת מכאן כשמסמנים "סיימתי לעבור", או לבד שבוע אחרי הסיום. כל המשימות נשארות בלשונית משימות.</div></div>`:""}
     <div class="card"><div class="hd"><h2>פעילות עכשיו</h2><span class="chip">${active.length}</span></div>
-      ${active.length ? active.map(activeRow).join("") : `<div class="empty"><b>אין משימות פעילות</b>משימה שתפרסמו תופיע כאן, עם כמה תלמידים כבר הגישו.<div style="margin-top:12px"><button class="primary sm" id="ovnew">משימה חדשה</button></div></div>`}</div>
+      ${active.length ? byClass(active, activeRow, "a", activeExtra) : `<div class="empty"><b>אין משימות פעילות</b>משימה שתפרסמו תופיע כאן, עם כמה תלמידים כבר הגישו.<div style="margin-top:12px"><button class="primary sm" id="ovnew">משימה חדשה</button></div></div>`}</div>
     <button type="button" class="card riskbtn" id="riskb"><span class="sq" style="background:${risk.length?"var(--bad)":"var(--ok)"}"></span><span class="grow" style="text-align:start"><b>תלמידים בסיכון</b><span class="tiny muted" style="display:block">${risk.length?`${risk.slice(0,3).map(x=>esc(x.st.display_name)).join(", ")}${risk.length>3?" ועוד":""}`:"אין כרגע. תלמיד שלא מגיש או שהציון שלו יורד יופיע כאן."}</span></span><span class="chip ${risk.length?"bad":""}">${risk.length}</span>${IC.chev}</button>
     <div class="card"><div class="hd"><h2>הכיתות שלי</h2></div><div class="bd"><div class="tiles">
       ${D.classes.map(c=>{ const sts = D.studentsOf(c.id); const avgs = sts.map(D.studentAvg).filter(x=>x!=null); const avg = avgs.length ? Math.round(avgs.reduce((s,x)=>s+x,0)/avgs.length) : null;
@@ -2152,12 +2168,14 @@ function tabOverview(D){
   $$("[data-href]", $("#tab")).forEach(el => el.onclick = () => go(el.dataset.href));
   $$("[data-go]", $("#tab")).forEach(el => el.onclick = () => go(el.dataset.go));
   const nb = $("#ovnew"); if(nb) nb.onclick = () => newAssignment(D);
+  $$("[data-grp]", $("#tab")).forEach(b => b.onclick = () => { const g = b.parentElement, o = !g.classList.contains("open"); g.classList.toggle("open", o); b.setAttribute("aria-expanded", String(o)); o ? OPEN.add(b.dataset.grp) : OPEN.delete(b.dataset.grp); });
   $$("[data-rep]", $("#tab")).forEach(el => el.onclick = () => openReport(D, D.reports.find(r=>String(r.id)===el.dataset.rep)));
   $$("[data-rev]", $("#tab")).forEach(b => b.onclick = async () => {
     const id = b.dataset.rev, a = D.assignments.find(x=>x.id===id), row = b.closest(".endrow");
     const set = async v => { const { error } = await sb.from("hw_assignments").update({ reviewed_at:v }).eq("id", id); if(error){ toast(error.message); return false; } a.reviewed_at = v; FEED = null; return true; };
     b.disabled = true; if(!(await set(new Date().toISOString()))){ b.disabled = false; return; }
-    row.remove(); const left = $$("#endl .endrow").length; if(!left) $("#endc")?.remove(); else { const c = $("#endc .chip"); if(c) c.textContent = left; }
+    const grp = row.closest(".clsgrp"); row.remove(); if(grp){ const n = grp.querySelectorAll(".endrow").length; if(!n) grp.remove(); else grp.querySelector(".clsh .chip").textContent = n; }
+    const left = $$("#endl .endrow").length; if(!left) $("#endc")?.remove(); else { const c = $("#endc .hd .chip"); if(c) c.textContent = left; }
     toastAction(`"${a.title}" ירדה מהסקירה`, "ביטול", async () => { if(await set(null)) tabOverview(D); });
   });
   $("#riskb").onclick = () => openRisk(D, risk);
