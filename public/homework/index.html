@@ -1993,6 +1993,7 @@ function feedRow(i, isNew){
   const v = i.k==="ended" ? { c: i.total && i.n < i.total ? "var(--warn,#E8A10B)" : "var(--ok)", t:`"${esc(i.t)}" הסתיימה`, s:`הגישו ${i.n} מתוך ${i.total}${i.avg!=null?`, ממוצע ${i.avg}`:""}${i.rev?", נסקרה":""}`, h:`#/teacher/a/${i.id}?tab=results` }
     : i.k==="opened" ? { c:"var(--pri)", t:`"${esc(i.t)}" נפתחה לתלמידים`, s:"פתיחה מתוזמנת", h:`#/teacher/a/${i.id}?tab=results` }
     : i.k==="joined" ? { c:"var(--pri)", t: i.n===1 ? `${names} הצטרפ/ה ל${esc(i.cn)}` : `${i.n} תלמידים חדשים ב${esc(i.cn)}`, s: i.n===1 ? "" : names + (i.n>3?` ועוד ${i.n-3}`:""), h:`#/teacher/c/${i.c}` }
+    : i.k==="late" ? { c:"var(--ok)", t:`${esc(i.sn)} הגיש/ה בהארכה`, s:`"${esc(i.t)}"${i.sc!=null?`, ציון ${i.sc}`:""}`, h:`#/teacher/a/${i.id}?tab=results` }
     : i.k==="ask" ? { c:"var(--pri)", t:`${esc(i.sn)} ביקש/ה הארכה ל"${esc(i.t)}"`, s: i.reason ? `"${esc(i.reason)}"` : esc(i.cn), h:"#/teacher?tab=o" }
     : i.k==="again" ? { c:"var(--bad)", t:`${esc(i.sn)} לא הגיש/ה גם אחרי ההארכה`, s:`"${esc(i.t)}". אפשר לסגור עם 0 או להאריך שוב`, h:"#/teacher?tab=o" }
     : i.k==="lock" ? { c:"var(--bad)", t:`החשבון של ${esc(i.sn)} ננעל`, s:`${esc(i.cn)}: הרבה ניסיונות שגויים לקוד הסודי`, h:`#/teacher/st/${i.sid}` }
@@ -2153,7 +2154,13 @@ function tabOverview(D){
   const clsNames = a => a.hw_assignment_classes.map(x=>cname[x.class_id]).filter(Boolean).join(", ");
   const risk = D.students.map(st=>({ st, why:D.risk(st) })).filter(x=>x.why.length);
   const active = D.assignments.filter(a=>a.mode!=="practice" && ["active","sched"].includes(aState(a))).sort((x,y)=>new Date(x.due_at||"2100")-new Date(y.due_at||"2100"));
-  const ended = D.assignments.filter(a=>a.mode!=="practice" && aState(a)==="ended" && !a.reviewed_at && Date.now()-new Date(a.due_at) < 7*864e5).sort((x,y)=>new Date(y.due_at)-new Date(x.due_at));
+  /* an ended task stays until reviewed or a week passes; extensions keep it open until they end, and a late submission after review brings it back */
+  const extsOf = a => Object.entries(D.ext).filter(([k])=>k.startsWith(a.id+"|")).map(([,u])=>new Date(u));
+  const lateOf = a => D.subs.filter(x=>x.assignment_id===a.id && x.student_id && new Date(x.created_at) > new Date(a.due_at));
+  const lastTouch = a => Math.max(new Date(a.due_at), ...extsOf(a), ...lateOf(a).map(x=>new Date(x.created_at)));
+  const ended = D.assignments.filter(a=>{ if(a.mode==="practice" || aState(a)!=="ended") return false;
+    const live = extsOf(a).some(u=>u > Date.now()), back = a.reviewed_at && lateOf(a).some(x=>new Date(x.created_at) > new Date(a.reviewed_at));
+    return (!a.reviewed_at || back) && (live || Date.now()-lastTouch(a) < 7*864e5); }).sort((x,y)=>lastTouch(y)-lastTouch(x));
   /* things that need a hand right now */
   const todoL = D.reports.map(r=>{ const st = D.students.find(x=>x.id===r.student_id); if(!st) return ""; return `<div class="alert-row" data-rep="${r.id}"><span class="sq" style="background:var(--bad)"></span><div class="grow">${r.kind==="lock" ? `<div style="font-weight:800">החשבון של ${esc(st.display_name)} ננעל</div><div class="tiny muted">${esc(cname[st.class_id]||"")}: ${esc(r.note||"הרבה ניסיונות שגויים לקוד הסודי")}. התלמיד יכול לאפס דרך המייל, או שתאפסו לו בדף התלמיד.</div>` : `<div style="font-weight:800">${esc(st.display_name)} דיווח שמישהו אחר נכנס לחשבון</div><div class="tiny muted">${esc(cname[st.class_id]||"")}: נרשם עם <span class="ltr">${esc(st.email||"ללא מייל")}</span>${r.note?`, "${esc(r.note)}"`:""}</div>`}</div>${IC.chev}</div>`; }).filter(Boolean);
   active.filter(a=>aState(a)==="active" && a.due_at && new Date(a.due_at)-new Date() < 2*864e5).forEach(a => { const miss = stsOf(a).filter(s=>!D.last[s.id+"|"+a.id]); if(!miss.length) return;
@@ -2172,6 +2179,7 @@ function tabOverview(D){
     return `<div class="endrow" data-a="${a.id}"><div class="row" style="gap:12px;align-items:flex-start"><span class="sq" style="margin-top:7px;background:${miss.length?"var(--warn,#E8A10B)":"var(--ok)"}"></span>
       <div class="grow"><div style="font-weight:800">${esc(a.title)}</div><div class="tiny muted">${cid?"":esc(clsNames(a))+", "}הסתיימה ${ago(a.due_at)}</div>
         <div class="endst"><span><b>${subs.length}/${sts.length}</b> הגישו</span>${av!=null?`<span>ממוצע <b>${av}</b></span>`:""}${miss.length?`<span class="bad">${miss.length} לא הגישו</span>`:""}${onExt.length?`<span>${onExt.length} בהארכה</span>`:""}${!miss.length&&!onExt.length?`<span class="good">כולם הגישו</span>`:""}</div>
+        ${(() => { const late = sts.filter(s=>{ const x = D.last[s.id+"|"+a.id]; return x && new Date(x.created_at) > new Date(a.due_at); }); return late.length ? `<div class="tiny muted" style="margin-top:4px">הגישו בהארכה: ${late.slice(0,4).map(s=>`${esc(s.display_name)} (${D.eff(D.last[s.id+"|"+a.id])})`).join(", ")}${late.length>4?` ועוד ${late.length-4}`:""}</div>` : ""; })()}
         ${onExt.length?`<div class="tiny muted" style="margin-top:4px">בהארכה: ${onExt.slice(0,4).map(s=>{ const u = D.ext[a.id+"|"+s.id]; return esc(s.display_name) + (u?` (עד ${dm(u)})`:""); }).join(", ")}${onExt.length>4?` ועוד ${onExt.length-4}`:""}</div>`:""}
         ${miss.length?`<div class="tiny muted" style="margin-top:4px">${miss.slice(0,4).map(s=>esc(s.display_name)).join(", ")}${miss.length>4?` ועוד ${miss.length-4}`:""}. נחשבים 0 בממוצע.</div>`:""}
         <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="primary sm" data-go="#/teacher/a/${a.id}?tab=results">לתוצאות</button>${miss.length?`<button class="light sm" data-nudge="${a.id}">פנייה ל-${miss.length} שלא הגישו</button>`:""}<button class="light sm" data-rev="${a.id}">סיימתי לעבור</button></div></div></div></div>`; };
