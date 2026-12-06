@@ -830,6 +830,9 @@ async function route(){
   if(h.startsWith("#/progress")) return studentProgress();
   if(h.startsWith("#/mistakes")) return studentMistakes();
   if(h.startsWith("#/me")) return studentMe();
+  if(h.startsWith("#/ai-back")){ let c = null; try{ c = JSON.parse(localStorage.getItem("hw-ai-ctx")||"null"); }catch(_){}
+    if(c?.aid && Date.now() - c.t < 12*36e5){ try{ sessionStorage.setItem("hw-ai-reopen", "1"); }catch(_){} return location.replace("#/teacher/a/"+c.aid+"?tab=questions"); }
+    return location.replace("#/teacher"); }
   if(h.startsWith("#/teacher/a/")) return teacherAssignment(h.split("/")[3]);
   if(h.startsWith("#/teacher/c/")) return teacherClass(h.split("/")[3]);
   if(h.startsWith("#/teacher/st/")) return teacherStudent(h.split("/")[3]);
@@ -2552,7 +2555,9 @@ ${o.source==="sheet" ? "" : `אם הנושא לא נלמד בדרך כלל ${o.c
     split: `פרק כל אחת לשאלות קטנות עם תשובה סופית (מספר, מילה או בחירה), לפי שלבי הפתרון.`,
     skip: `השמט אותן.` }[o.open || "convert"]}
 
-החזר רק בלוק קוד אחד של JSON, בלי טקסט לפני או אחרי, בפורמט AlfaMath:
+החזר בלוק קוד אחד של JSON בפורמט AlfaMath, בלי טקסט לפניו. אחרי בלוק הקוד כתוב רק את השורה הזו, כקישור לחיץ:
+[חזרה ל-AlfaMath](https://alfamath.co.il/app#/ai-back)
+הפורמט:
 \`\`\`json
 {"alfamath": 1, "questions": [
  {"kind": "number", "prompt": "רכב נוסע $120$ ק\\"מ ב-$1.5$ שעות. מה מהירותו הממוצעת?", "answer": {"value": 80, "unit": "קמ\\"ש"}, "topic": "מהירות", "hint": "מהירות = דרך חלקי זמן", "solution": "$v=\\\\frac{120}{1.5}=80$"},
@@ -2774,7 +2779,7 @@ async function shareDialog(qs, meta){
     try{ const n = await bankShare(ids, t); d.close(); toast(n===1 ? "השאלה נשלחה לבדיקה ותיכנס למאגר אחרי האישור השבועי" : `${n} שאלות נשלחו לבדיקה ויכנסו למאגר אחרי האישור השבועי`); }catch(e){ d.querySelector("#sherr").textContent = e.message; }
   };
 }
-function openAIGenerator(onAdd, meta){
+function openAIGenerator(onAdd, meta, back){
   const d = sheet(`
     <h2>בנייה עם AI</h2>
     <p class="muted small" style="margin:6px 0 0">כל AI עובד: ChatGPT, Gemini או Claude. ממלאים מה צריך, שולחים ל-AI, ומדביקים כאן את מה שהוא מחזיר.</p>
@@ -2808,6 +2813,7 @@ function openAIGenerator(onAdd, meta){
       <button class="light sm" id="g_gem">העתקה ל-Gemini</button>
       <button class="ghost sm" id="g_copy">העתקת ההנחיה</button>
     </div>
+    <div id="g_back" class="subappbar" hidden style="margin-top:20px;border-style:solid"><div class="grow"><b>חזרתם מה-AI?</b><div class="small muted">העתקתם את התשובה? לחיצה אחת והשאלות כאן.</div></div><button class="primary" id="g_bp" type="button">הדבקת התשובה</button></div>
     <label class="f" for="g_in" style="margin-top:20px">מה שה-AI החזיר</label>
     <textarea id="g_in" class="ltr" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="min-height:120px;font-size:13px" placeholder="מדביקים כאן את כל התשובה, גם אם יש בה טקסט מסביב"></textarea>
     <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px"><button class="light" id="g_read">קריאת השאלות</button><button class="ghost sm" id="g_paste" type="button">הדבקה</button><label class="ghost sm btnlike" style="cursor:pointer">העלאת קובץ<input type="file" id="g_file" accept=".txt,.json,text/plain,application/json" hidden></label><button class="ghost sm" id="g_clr" type="button">ניקוי התיבה</button></div>
@@ -2852,6 +2858,12 @@ function openAIGenerator(onAdd, meta){
   };
   const upd = () => { const n = parsed.filter(p=>p.q && p.on!==false).length; $d("#g_add").disabled = !n; $d("#g_add").textContent = n ? `הוספת ${n} שאלות` : "הוספה למשימה"; };
   const gIn = $d("#g_in");
+  const showBack = () => { if(!d.open || gIn.value.trim() || parsed.length) return; const bx = $d("#g_back"); bx.hidden = false; bx.scrollIntoView({ behavior:"smooth", block:"center" }); };
+  gIn.addEventListener("input", () => { $d("#g_back").hidden = true; });
+  $d("#g_bp").onclick = () => { $d("#g_back").hidden = true; $d("#g_paste").click(); };
+  const onVis = () => { if(document.visibilityState === "visible") showBack(); };
+  document.addEventListener("visibilitychange", onVis); d.addEventListener("close", () => document.removeEventListener("visibilitychange", onVis));
+  if(back) setTimeout(showBack, 300);
   $d("#g_paste").onclick = async () => { try{ const t = await navigator.clipboard.readText(); if(!t.trim()) return toast("הלוח ריק. העתיקו קודם את התשובה של ה-AI"); gIn.value = t; $d("#g_read").click(); }catch(_){ toast("הדפדפן לא איפשר לקרוא מהלוח. הדביקו בתיבה ידנית"); gIn.focus(); } };
   $d("#g_file").onchange = async e => { const f = e.target.files?.[0]; if(!f) return; if(f.size > 2e6) return toast("הקובץ גדול מדי"); gIn.value = await f.text(); e.target.value = ""; $d("#g_read").click(); };
   $d("#g_clr").onclick = () => { const x = $d("#g_in"); x.value = ""; $d("#g_err").textContent = ""; parsed = []; drawPrev(); x.focus(); };
@@ -2887,9 +2899,11 @@ function tabQuestions(){
   draw();
   $("#add").onclick = () => { Q.push({ id:uuid(), assignment_id:A.id, prompt:"", kind:"number", choices:null, answer:{value:""}, points:1, figure:null, topic:Q.length?Q[Q.length-1].topic:null, hint:null, hint_penalty:0, solution:null, params:null, _new:true }); draw(); markDirty(); $$(".qedit").pop().scrollIntoView({behavior:"smooth",block:"start"}); };
   $("#shq").onclick = () => { if(dirty) return toast("שמרו קודם את השינויים"); shareDialog(Q.filter(q=>!q._new), classMeta(ACL, CL)); };
-  $("#imp").onclick = () => openAIGenerator(qs => { const have = new Set(Q.map(qKey)); const fresh = qs.filter(q => { const k = qKey(q); if(have.has(k)) return false; have.add(k); return true; }); const skip = qs.length - fresh.length;
+  $("#imp").onclick = (ev, back) => { try{ localStorage.setItem("hw-ai-ctx", JSON.stringify({ aid:A.id, t:Date.now() })); }catch(_){} openAIGenerator(qs => { const have = new Set(Q.map(qKey)); const fresh = qs.filter(q => { const k = qKey(q); if(have.has(k)) return false; have.add(k); return true; }); const skip = qs.length - fresh.length;
     fresh.forEach(q => { q.assignment_id = A.id; if(!q.topic && Q.length) q.topic = Q[Q.length-1].topic; }); Q.push(...fresh); draw(); if(fresh.length) markDirty();
-    toast(fresh.length ? `נוספו ${fresh.length} שאלות${skip?`, ${skip} כבר היו במשימה ולא נוספו שוב`:""}. בדקו ולחצו שמירה` : "כל השאלות כבר נמצאות במשימה"); }, classMeta(ACL, CL));
+    toast(fresh.length ? `נוספו ${fresh.length} שאלות${skip?`, ${skip} כבר היו במשימה ולא נוספו שוב`:""}. בדקו ולחצו שמירה` : "כל השאלות כבר נמצאות במשימה"); }, classMeta(ACL, CL), back); };
+  let reo = null; try{ reo = sessionStorage.getItem("hw-ai-reopen"); sessionStorage.removeItem("hw-ai-reopen"); }catch(_){}
+  if(reo) setTimeout(() => $("#imp")?.onclick(null, true), 200);
   $("#qlist").addEventListener("input", e => {
     const box = e.target.closest(".qedit"); if(!box) return;
     const i = +box.dataset.i, q = Q[i], f = e.target.dataset.f, v = e.target.value; if(!f) return;
