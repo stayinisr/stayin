@@ -160,6 +160,7 @@
   .steps2 li::before{content:counter(st);flex:none;width:28px;height:28px;display:grid;place-items:center;background:var(--ink);color:var(--card);font-weight:800}
   .steps2 .ic{display:inline-block;vertical-align:-4px;border:1px solid var(--line-2);padding:1px 5px;margin:0 2px}
   .subappbar{display:flex;gap:12px;align-items:center;border:2px dashed var(--pri);padding:10px 14px;margin-top:14px}
+  .btnlike{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
   .sumlist{margin:16px 0 0;padding:0 18px 0 0;display:grid;gap:6px;font-size:15px;line-height:1.5}
   .miss-row{display:flex;align-items:center;gap:10px;padding:10px 20px;border-top:1px solid var(--line)}
   .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1.5px solid var(--pri);margin-bottom:6px}
@@ -2809,7 +2810,7 @@ function openAIGenerator(onAdd, meta){
     </div>
     <label class="f" for="g_in" style="margin-top:20px">מה שה-AI החזיר</label>
     <textarea id="g_in" class="ltr" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="min-height:120px;font-size:13px" placeholder="מדביקים כאן את כל התשובה, גם אם יש בה טקסט מסביב"></textarea>
-    <div class="row" style="margin-top:10px"><button class="light" id="g_read">קריאת השאלות</button><button class="ghost sm" id="g_clr" type="button">ניקוי התיבה</button></div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px"><button class="light" id="g_read">קריאת השאלות</button><button class="ghost sm" id="g_paste" type="button">הדבקה</button><label class="ghost sm btnlike" style="cursor:pointer">העלאת קובץ<input type="file" id="g_file" accept=".txt,.json,text/plain,application/json" hidden></label><button class="ghost sm" id="g_clr" type="button">ניקוי התיבה</button></div>
     <p class="err" id="g_err" role="alert"></p>
     <div id="g_prev"></div>
     <div id="g_shbox" style="margin-top:14px;border:1px dashed var(--line-2);padding:12px 14px"><label class="chk" style="margin:0"><input type="checkbox" id="g_share"><span><b>לשתף גם במאגר המשותף</b> כדי שמורים אחרים יוכלו להשתמש בשאלות</span></label><div id="g_shf" hidden style="margin-top:10px"></div></div>
@@ -2850,8 +2851,13 @@ function openAIGenerator(onAdd, meta){
     upd();
   };
   const upd = () => { const n = parsed.filter(p=>p.q && p.on!==false).length; $d("#g_add").disabled = !n; $d("#g_add").textContent = n ? `הוספת ${n} שאלות` : "הוספה למשימה"; };
+  const gIn = $d("#g_in");
+  $d("#g_paste").onclick = async () => { try{ const t = await navigator.clipboard.readText(); if(!t.trim()) return toast("הלוח ריק. העתיקו קודם את התשובה של ה-AI"); gIn.value = t; $d("#g_read").click(); }catch(_){ toast("הדפדפן לא איפשר לקרוא מהלוח. הדביקו בתיבה ידנית"); gIn.focus(); } };
+  $d("#g_file").onchange = async e => { const f = e.target.files?.[0]; if(!f) return; if(f.size > 2e6) return toast("הקובץ גדול מדי"); gIn.value = await f.text(); e.target.value = ""; $d("#g_read").click(); };
   $d("#g_clr").onclick = () => { const x = $d("#g_in"); x.value = ""; $d("#g_err").textContent = ""; parsed = []; drawPrev(); x.focus(); };
-  $d("#g_read").onclick = () => { $d("#g_err").textContent = ""; try{ parsed = parseAIQuestions($d("#g_in").value); drawPrev(); }catch(e){ parsed = []; drawPrev(); $d("#g_err").textContent = e.message; try{ sb.from("hw_ai_import_errors").insert({ err:String(e.message).slice(0,500), sample:String($d("#g_in").value).slice(0,6000) }).then(()=>{}, ()=>{}); }catch(_){} return; }
+  $d("#g_read").onclick = () => { $d("#g_err").textContent = ""; try{ parsed = parseAIQuestions($d("#g_in").value); drawPrev(); }catch(e){ parsed = []; drawPrev(); const raw = $d("#g_in").value;
+      const scrambled = /"alfamath"/.test(raw) && !/"alfamath"\s*:\s*1\s*,\s*"questions"\s*:\s*\[/.test(raw) && /"questions"\s*:\s*\[/.test(raw);
+      $d("#g_err").textContent = scrambled ? "נראה שהטקסט התערבב בזמן ההעתקה (שורות הגיעו בסדר הלא נכון). העתיקו עם כפתור ההעתקה של ה-AI (סמל ההעתקה בפינת התשובה או בפינת חלון הקוד) ולא בסימון ידני, או שמרו את התשובה כקובץ ולחצו \"העלאת קובץ\"." : e.message; try{ sb.from("hw_ai_import_errors").insert({ err:String(e.message).slice(0,500), sample:String($d("#g_in").value).slice(0,6000) }).then(()=>{}, ()=>{}); }catch(_){} return; }
     // fewer than asked: offer a ready "continue" message for the same AI chat
     const want = src === "topic" ? Math.max(1,Math.min(30,+$d("#g_n").value||8)) : 0, got = parsed.filter(p=>p.q).length;
     if(want && got < want){ const more = `המשך: כתוב עוד ${want-got} שאלות חדשות באותו נושא ובאותו פורמט AlfaMath (JSON בלבד), בלי לחזור על השאלות הקודמות.`;
