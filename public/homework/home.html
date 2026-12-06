@@ -2,6 +2,11 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script>/* signed in: go straight to the app (add ?home to see this page anyway) */
+(function(){ if(/[?&]home\b/.test(location.search)) return; try{ var st = !!JSON.parse(localStorage.getItem("hw-token")||"null"), te = false;
+  for(var i=0;i<localStorage.length;i++){ var k = localStorage.key(i); if(/^sb-.*-auth-token$/.test(k) && localStorage.getItem(k)) te = true; }
+  var role = JSON.parse(localStorage.getItem("hw-role")||"null");
+  if(te && (role === "t" || !st)) location.replace("/app#/teacher"); else if(st) location.replace("/app#/"); }catch(e){} })();</script>
 <script>(function(){var t;try{t=localStorage.getItem("hw-theme")}catch(e){}var d=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.dataset.theme=d?"dark":"light"})()</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AlfaMath – שיעורי בית במתמטיקה ובפיזיקה שנבדקים מעצמם</title>

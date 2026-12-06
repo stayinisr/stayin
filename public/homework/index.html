@@ -533,7 +533,8 @@
 </style>
 </head>
 <body>
-<script>if(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches)document.documentElement.classList.add("standalone");</script>
+<script>/* the splash shows once per app launch, never on later reloads */
+(function(){ var sa = navigator.standalone===true||matchMedia("(display-mode: standalone)").matches, seen = false; try{ seen = !!sessionStorage.getItem("hw-splash"); sessionStorage.setItem("hw-splash","1"); }catch(e){} if(sa && !seen) document.documentElement.classList.add("standalone"); })();</script>
 <div id="splash" aria-hidden="true"><div class="sp-logo"><span>α</span></div><b>Alfa<span>Math</span></b><small>שיעורי בית במתמטיקה</small></div>
 <header><div class="in">
   <button class="brand" id="brand"><span class="logo" aria-hidden="true">α</span><span><b>Alfa<span>Math</span></b><span class="sr">, לדף הבית</span><small>שיעורי בית במתמטיקה ופיזיקה</small></span></button>
@@ -842,7 +843,8 @@ async function route(){
 }
 function renderHeader(){
   const t = (location.hash||"").startsWith("#/teacher");
-  $("#brand").onclick = () => { location.href = "/"; };
+  /* inside the app the logo leads to the user's own home, not to the marketing page */
+  $("#brand").onclick = () => { if(document.body.dataset.area === "teacher" && session) return go("#/teacher?tab=o"); if(store("hw-token")) return go("#/"); if(session) return go("#/teacher?tab=o"); location.href = "/?home"; };
   $("#helpbtn").onclick = () => openHelp();
   $("#themebtn").onclick = () => { const d = document.documentElement.dataset.theme !== "dark"; document.documentElement.dataset.theme = d ? "dark" : "light"; try{ localStorage.setItem("hw-theme", d ? "dark" : "light"); }catch(e){} };
   if(t) $("#hdr").innerHTML = session ? `<button class="ghost" onclick="logout()">יציאה</button>` : "";
