@@ -556,6 +556,22 @@
     .hide-m{display:none}
   }
 
+  #dq button.on{background:var(--pri-wash);border-color:var(--pri);color:var(--pri)}
+  .endrow{padding:14px 20px;border-top:1px solid var(--line)}
+  .endst{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:14px}.endst .bad{color:var(--bad);font-weight:700}.endst .good{color:var(--ok);font-weight:700}
+  .endcard{border-top:3px solid var(--sun)!important}
+  .riskbtn{display:flex;align-items:center;gap:12px;width:100%;padding:14px 20px;color:var(--ink);font-weight:400;text-align:start;cursor:pointer;background:var(--card)}
+  .riskbtn:hover{background:var(--soft);color:var(--ink);border-color:var(--line-2)}
+  .riskh{display:flex;align-items:center;gap:8px;font-size:16px;margin:16px 0 6px}
+  .bellbtn{position:relative}
+  .bellbtn .bcnt{position:absolute;top:2px;inset-inline-end:0;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--hot);color:#fff;font:700 11px/18px Rubik,Arial,sans-serif;text-align:center}
+  #bellp{position:fixed;z-index:60;top:62px;inset-inline-end:max(12px,calc((100vw - 1160px)/2 + 20px));width:min(380px,calc(100vw - 24px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);box-shadow:0 24px 60px -12px rgba(15,30,61,.35)}
+  #bellp .bph{padding:12px 16px;border-bottom:1px solid var(--line);font-size:16px}
+  #bellp .bpl{overflow:auto}
+  .bitem{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14.5px;line-height:1.4}
+  .bitem .sq{margin-top:6px}
+  .bitem:hover{background:var(--soft)}
+  .bitem.new{background:var(--pri-wash)}
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -627,6 +643,10 @@ const band = p => p==null ? "" : p >= 85 ? "hi" : p < 60 ? "lo" : "";
 const siteBase = () => location.origin + location.pathname;
 const isPast = d => d && new Date(d) < new Date();
 const HEB = "אבגדהוזחטי";
+/* assignment life cycle: draft -> scheduled -> active -> ended (or closed early by the teacher) */
+const aState = a => !a.is_open && !a.opened_at ? "draft" : a.due_at && isPast(a.due_at) ? "ended" : !a.is_open ? "closed" : a.opens_at && !isPast(a.opens_at) ? "sched" : "active";
+const aChip = a => ({ draft:`<span class="chip">טיוטה</span>`, sched:`<span class="chip warn">ייפתח ${a.opens_at?dm(a.opens_at):""}</span>`, active:`<span class="chip ok">פעילה</span>`, ended:`<span class="chip ink">הסתיימה</span>`, closed:`<span class="chip">סגורה</span>` })[aState(a)];
+function ago(d){ const m = Math.round((Date.now() - new Date(d)) / 60000); if(m < 1) return "עכשיו"; if(m < 60) return m === 1 ? "לפני דקה" : `לפני ${m} דקות`; const h = Math.round(m/60); if(h < 24) return h === 1 ? "לפני שעה" : h === 2 ? "לפני שעתיים" : `לפני ${h} שעות`; const dd = Math.round(h/24); return dd === 1 ? "אתמול" : dd === 2 ? "לפני יומיים" : dd < 30 ? `לפני ${dd} ימים` : dm(d); }
 function relDue(d){
   if(!d) return "";
   const t = new Date(d), now = new Date();
@@ -898,7 +918,8 @@ function renderHeader(){
   $("#brand").onclick = () => { if(document.body.dataset.area === "teacher" && session) return go("#/teacher?tab=o"); if(store("hw-token")) return go("#/"); if(session) return go("#/teacher?tab=o"); location.href = "/?home"; };
   $("#helpbtn").onclick = () => openHelp();
   $("#themebtn").onclick = () => { const d = document.documentElement.dataset.theme !== "dark"; document.documentElement.dataset.theme = d ? "dark" : "light"; try{ localStorage.setItem("hw-theme", d ? "dark" : "light"); }catch(e){} };
-  if(t) $("#hdr").innerHTML = session ? `<button class="ghost" onclick="logout()">יציאה</button>` : "";
+  if(t){ $("#hdr").innerHTML = session ? `<button type="button" class="themebtn bellbtn" id="bell" aria-label="התראות" aria-haspopup="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bcnt" hidden></span></button><button class="ghost" onclick="logout()">יציאה</button>` : "";
+    if(session){ $("#bell").onclick = e => { e.stopPropagation(); openBell(); }; refreshBell(); } }
   else $("#hdr").innerHTML = store("hw-token") ? `<button class="ghost" onclick="studentLogout()">יציאה</button>` : "";
 }
 
@@ -1303,8 +1324,10 @@ async function loadHome(force){
 }
 function stuStats(d){
   const graded = d.assignments.filter(a => a.mode!=="practice" && a.last && a.last.score != null);
-  const wsum = graded.reduce((s,a)=>s+(+a.weight||1),0);
-  const avg = graded.length ? Math.round(graded.reduce((s,a)=>s+pct(a.last.score,a.last.max)*(+a.weight||1),0)/wsum) : null;
+  /* a task that ended without a submission counts as 0 */
+  const missed = d.assignments.filter(a => a.missed && !a.attempts);
+  const wsum = graded.concat(missed).reduce((s,a)=>s+(+a.weight||1),0);
+  const avg = graded.length || missed.length ? Math.round(graded.reduce((s,a)=>s+pct(a.last.score,a.last.max)*(+a.weight||1),0)/wsum) : null;
   const hist = graded.slice().sort((x,y)=>new Date(x.last.at)-new Date(y.last.at)).map(a=>pct(a.last.score,a.last.max));
   const dueOnes = d.assignments.filter(a => a.mode!=="practice" && a.due_at).sort((x,y)=>new Date(x.due_at)-new Date(y.due_at));
   let streak = 0; for(let i=dueOnes.length-1;i>=0;i--){ const a = dueOnes[i]; if(!isPast(a.due_at) && !a.attempts) continue; if(a.attempts && new Date(a.last.at) <= new Date(a.due_at)) streak++; else break; }
@@ -1331,7 +1354,7 @@ async function studentHome(){
     if(a.attempts){
       end = a.last && a.last.score != null ? gbadge(pct(a.last.score,a.last.max)) : `<span class="chip">הוגש</span>`;
       sub = `הוגש ב-${dm(a.last.at)}${a.last.note?", יש הערה מהמורה":""}${canDo(a)?", אפשר לשפר":""}`;
-    } else { end = `<span class="chip bad">לא הוגש</span>`; off = true; sub = a.due_at ? `המועד היה ${dm(a.due_at)}` : "המשימה נסגרה"; }
+    } else { end = `<span class="chip bad">לא הוגש</span>`; off = true; sub = (a.due_at ? `המועד היה ${dm(a.due_at)}` : "המשימה נסגרה") + (a.missed ? ", נחשב 0 בממוצע" : ""); }
     return `<div class="r ${off?"off":""}" data-id="${a.id}" data-off="${off}">${dateTile(a.due_at, off)}
       <div class="grow"><div class="t">${esc(a.title)}</div><div class="sub">${sub}</div></div><div class="end">${end}${off?"":IC.chev}</div></div>`;
   };
@@ -1906,15 +1929,45 @@ async function tabTeachers(){
     else toast("ההצעה חזרה לרשימה");
   });
 }
+/* teacher notifications: a bell in the header, Facebook style. "Seen" is kept on the account so phone and computer agree */
+let FEED = null, FEED_AT = 0;
+async function loadFeed(force){ if(!force && FEED && Date.now()-FEED_AT < 60000) return FEED; const { data, error } = await sb.rpc("hw_teacher_feed"); if(error) throw error; FEED = data || { items:[] }; FEED_AT = Date.now(); return FEED; }
+const feedCut = f => f.seen ? new Date(f.seen) : new Date(Date.now() - 3*864e5);
+function setBellCount(n){ const b = $("#bell"), c = $("#bell .bcnt"); if(!b || !c) return; c.textContent = n > 9 ? "9+" : String(n); c.hidden = !n; b.setAttribute("aria-label", n ? `התראות, ${n} חדשות` : "התראות"); }
+async function refreshBell(force){ if(!$("#bell")) return; try{ const f = await loadFeed(force); setBellCount(f.items.filter(i => new Date(i.at) > feedCut(f)).length); }catch(e){} }
+function feedRow(i, isNew){
+  const names = (i.names||[]).map(esc).join(", ");
+  const v = i.k==="ended" ? { c: i.total && i.n < i.total ? "var(--warn,#E8A10B)" : "var(--ok)", t:`"${esc(i.t)}" הסתיימה`, s:`הגישו ${i.n} מתוך ${i.total}${i.avg!=null?`, ממוצע ${i.avg}`:""}${i.rev?", נסקרה":""}`, h:`#/teacher/a/${i.id}?tab=results` }
+    : i.k==="opened" ? { c:"var(--pri)", t:`"${esc(i.t)}" נפתחה לתלמידים`, s:"פתיחה מתוזמנת", h:`#/teacher/a/${i.id}?tab=results` }
+    : i.k==="joined" ? { c:"var(--pri)", t: i.n===1 ? `${names} הצטרפ/ה ל${esc(i.cn)}` : `${i.n} תלמידים חדשים ב${esc(i.cn)}`, s: i.n===1 ? "" : names + (i.n>3?` ועוד ${i.n-3}`:""), h:`#/teacher/c/${i.c}` }
+    : i.k==="lock" ? { c:"var(--bad)", t:`החשבון של ${esc(i.sn)} ננעל`, s:`${esc(i.cn)}: הרבה ניסיונות שגויים לקוד הסודי`, h:`#/teacher/st/${i.sid}` }
+    : { c:"var(--bad)", t:`${esc(i.sn)} דיווח שמישהו אחר נכנס לחשבון`, s:esc(i.cn), h:`#/teacher/st/${i.sid}` };
+  return `<a class="bitem ${isNew?"new":""}" href="${v.h}"><span class="sq" style="background:${v.c}"></span><span class="grow"><b>${v.t}</b>${v.s?`<span class="tiny muted" style="display:block">${v.s}</span>`:""}<span class="tiny" style="display:block;color:var(--faint);margin-top:2px">${ago(i.at)}</span></span></a>`;
+}
+async function openBell(){
+  const old = $("#bellp"); if(old){ old.remove(); return; }
+  const p = document.createElement("div"); p.id = "bellp"; p.setAttribute("role","dialog"); p.setAttribute("aria-label","התראות");
+  p.innerHTML = `<div class="bph"><b>התראות</b></div><div class="bpl"><p class="muted" style="padding:14px 16px;margin:0">טוען…</p></div>`;
+  document.body.appendChild(p);
+  const close = e => { if(e && (p.contains(e.target) && !e.target.closest("a")) ) return; p.remove(); document.removeEventListener("click", close); removeEventListener("hashchange", close); document.removeEventListener("keydown", esc_); };
+  const esc_ = e => { if(e.key === "Escape"){ close(); $("#bell")?.focus(); } };
+  setTimeout(() => { document.addEventListener("click", close); addEventListener("hashchange", close); document.addEventListener("keydown", esc_); });
+  let f; try{ f = await loadFeed(true); }catch(e){ $(".bpl", p).innerHTML = `<p class="err" style="padding:14px 16px;margin:0">${esc(errMsg(e))}</p>`; return; }
+  const cut = feedCut(f);
+  $(".bpl", p).innerHTML = f.items.length ? f.items.map(i => feedRow(i, new Date(i.at) > cut)).join("") : `<div class="empty" style="padding:22px 16px"><b>אין התראות</b>משימה שמסתיימת, תלמיד חדש או חשבון שננעל יופיעו כאן.</div>`;
+  setBellCount(0);
+  sb.rpc("hw_teacher_notif_seen", { p_mark:true }).then(({ data }) => { if(FEED && data) FEED.seen = data; }, () => {});
+}
 /* shared teacher data */
 async function loadAll(){
-  const [c, s, a, sub, q, rp] = await Promise.all([
+  const [c, s, a, sub, q, rp, ex] = await Promise.all([
     sb.from("hw_classes").select(CL_COLS).order("created_at"),
     sb.from("hw_students").select("id,class_id,display_name,username,created_at,teacher_note,email,claimed_at").order("display_name"),
-    sb.from("hw_assignments").select("id,title,is_open,opens_at,due_at,created_at,mode,weight,time_limit_min,show_results,hw_assignment_classes(class_id)").order("created_at",{ascending:false}),
+    sb.from("hw_assignments").select("id,title,is_open,opens_at,opened_at,reviewed_at,due_at,created_at,mode,weight,time_limit_min,show_results,hw_assignment_classes(class_id)").order("created_at",{ascending:false}),
     sb.from("hw_submissions").select("id,assignment_id,student_id,score,max_score,manual_score,created_at").order("created_at"),
     sb.from("hw_questions").select("id,assignment_id,topic"),
-    sb.from("hw_claim_reports").select("id,student_id,note,created_at,kind").eq("resolved", false).order("created_at")
+    sb.from("hw_claim_reports").select("id,student_id,note,created_at,kind").eq("resolved", false).order("created_at"),
+    sb.rpc("hw_teacher_ext_all")
   ]);
   const err = c.error || s.error || a.error || sub.error || q.error; if(err) throw err;
   const D = { classes:c.data, students:s.data, assignments:a.data, subs:sub.data, questions:q.data, reports:rp.data||[] };
@@ -1922,9 +1975,14 @@ async function loadAll(){
   D.eff = x => pct(x.manual_score ?? x.score, x.max_score);
   D.asgFor = cid => D.assignments.filter(a => a.hw_assignment_classes.some(x=>x.class_id===cid));
   D.studentsOf = cid => D.students.filter(s => s.class_id===cid);
-  D.studentAvg = st => { const as = D.asgFor(st.class_id).filter(a=>a.mode!=="practice"); let w=0, s=0; as.forEach(a=>{ const x = D.last[st.id+"|"+a.id]; if(x){ w += +a.weight||1; s += D.eff(x)*(+a.weight||1); } }); return w ? Math.round(s/w) : null; };
+  D.ext = {}; (ex?.data||[]).forEach(e => { D.ext[e.assignment_id+"|"+e.student_id] = e.until; });
+  /* a published graded task whose (personal) deadline passed with no submission counts as 0, but only for a student who was in the class before it was due */
+  D.isMissed = (st, a) => { if(a.mode==="practice" || !a.due_at || (!a.is_open && !a.opened_at) || D.last[st.id+"|"+a.id]) return false;
+    if(st.created_at && new Date(st.created_at) >= new Date(a.due_at)) return false;
+    const u = D.ext[a.id+"|"+st.id]; return isPast(u && new Date(u) > new Date(a.due_at) ? u : a.due_at); };
+  D.studentAvg = st => { const as = D.asgFor(st.class_id).filter(a=>a.mode!=="practice"); let w=0, s=0; as.forEach(a=>{ const x = D.last[st.id+"|"+a.id], wt = +a.weight||1; if(x){ w += wt; s += D.eff(x)*wt; } else if(D.isMissed(st, a)){ w += wt; } }); return w ? Math.round(s/w) : null; };
   D.studentHist = st => D.asgFor(st.class_id).filter(a=>a.mode!=="practice").map(a=>D.last[st.id+"|"+a.id]).filter(Boolean).sort((x,y)=>new Date(x.created_at)-new Date(y.created_at)).map(D.eff);
-  D.missed = st => D.asgFor(st.class_id).filter(a=>a.mode!=="practice" && a.due_at && isPast(a.due_at) && !D.last[st.id+"|"+a.id]);
+  D.missed = st => D.asgFor(st.class_id).filter(a=>D.isMissed(st, a));
   D.risk = st => { const h = D.studentHist(st), avg = D.studentAvg(st), miss = D.missed(st).length, why = [];
     if(miss >= 2) why.push(`לא הגיש ${miss} משימות`); if(avg != null && avg < 60) why.push(`ממוצע ${avg}`);
     if(h.length >= 2 && h[h.length-2] - h[h.length-1] >= 15) why.push(`ירידה של ${h[h.length-2]-h[h.length-1]} נקודות`); return why; };
@@ -1975,52 +2033,66 @@ async function newAssignment(D, preset){
 }
 function tabOverview(D){
   setTimeout(() => { const t = $("#tab"); if(t && !$("#wlc")){ t.insertAdjacentHTML("afterbegin", welcomeCard("hw-help-t", "כל מה שאפשר לעשות באתר בכמה דקות: כיתות, משימות, בניית שאלות עם AI, ציונים והמאגר המשותף.")); bindWelcome("hw-help-t", "teachers"); } });
-  const openA = D.assignments.filter(a=>a.is_open && a.mode!=="practice");
-  const allAvg = (() => { const v = D.students.map(D.studentAvg).filter(x=>x!=null); return v.length ? Math.round(v.reduce((s,x)=>s+x,0)/v.length) : null; })();
-  const risk = D.students.map(st=>({ st, why:D.risk(st) })).filter(x=>x.why.length);
-  const soon = D.assignments.filter(a=>a.is_open && a.due_at && !isPast(a.due_at) && new Date(a.due_at)-new Date() < 7*864e5).sort((x,y)=>new Date(x.due_at)-new Date(y.due_at));
   const cname = Object.fromEntries(D.classes.map(c=>[c.id,c.name]));
-  const subRate = a => { const sts = a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id)); const n = sts.filter(s=>D.last[s.id+"|"+a.id]).length; return { n, total:sts.length }; };
+  const stsOf = a => a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id));
+  const clsNames = a => a.hw_assignment_classes.map(x=>cname[x.class_id]).filter(Boolean).join(", ");
+  const risk = D.students.map(st=>({ st, why:D.risk(st) })).filter(x=>x.why.length);
+  const active = D.assignments.filter(a=>a.mode!=="practice" && ["active","sched"].includes(aState(a))).sort((x,y)=>new Date(x.due_at||"2100")-new Date(y.due_at||"2100"));
+  const ended = D.assignments.filter(a=>a.mode!=="practice" && aState(a)==="ended" && !a.reviewed_at && Date.now()-new Date(a.due_at) < 7*864e5).sort((x,y)=>new Date(y.due_at)-new Date(x.due_at));
+  /* things that need a hand right now */
   const todoL = D.reports.map(r=>{ const st = D.students.find(x=>x.id===r.student_id); if(!st) return ""; return `<div class="alert-row" data-href="#/teacher/st/${st.id}"><span class="sq" style="background:var(--bad)"></span><div class="grow">${r.kind==="lock" ? `<div style="font-weight:800">החשבון של ${esc(st.display_name)} ננעל</div><div class="tiny muted">${esc(cname[st.class_id]||"")}: ${esc(r.note||"הרבה ניסיונות שגויים לקוד הסודי")}. התלמיד יכול לאפס דרך המייל, או שתאפסו לו בדף התלמיד.</div>` : `<div style="font-weight:800">${esc(st.display_name)} דיווח שמישהו אחר נכנס לחשבון</div><div class="tiny muted">${esc(cname[st.class_id]||"")}: נרשם עם <span class="ltr">${esc(st.email||"ללא מייל")}</span>${r.note?`, "${esc(r.note)}"`:""}</div>`}</div>${IC.chev}</div>`; }).filter(Boolean);
-  const urgent = soon.filter(a=>new Date(a.due_at)-new Date() < 2*864e5).map(a=>{ const sts = a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id)); return { a, miss: sts.filter(s=>!D.last[s.id+"|"+a.id]) }; }).filter(x=>x.miss.length)[0];
-  if(urgent) todoL.push(`<div class="alert-row" data-href="#/teacher/a/${urgent.a.id}"><span class="sq" style="background:var(--warn,#E8A10B)"></span><div class="grow"><div style="font-weight:800">${urgent.miss.length} עוד לא הגישו את "${esc(urgent.a.title)}"</div><div class="tiny muted">נסגרת ${relDue(urgent.a.due_at).replace(/^נסגר[תה]? ?/,"")}: ${urgent.miss.slice(0,3).map(s=>esc(s.display_name)).join(", ")}${urgent.miss.length>3?" ועוד":""}</div></div>${IC.chev}</div>`);
-  D.assignments.filter(a => a.mode!=="practice" && a.due_at && isPast(a.due_at) && Date.now()-new Date(a.due_at) < 7*864e5)
-    .sort((x,y)=>new Date(y.due_at)-new Date(x.due_at)).slice(0,3).forEach(a => {
-      const sts = a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id)); if(!sts.length) return;
-      const subs = sts.map(s=>D.last[s.id+"|"+a.id]).filter(Boolean), miss = sts.length - subs.length;
-      const av = subs.length ? Math.round(subs.reduce((t,x)=>t+pct(x.manual_score ?? x.score, x.max_score),0)/subs.length) : null;
-      todoL.push(`<div class="alert-row" data-href="#/teacher/a/${a.id}?tab=results"><span class="sq" style="background:${miss?"var(--warn,#E8A10B)":"var(--ok)"}"></span><div class="grow"><div style="font-weight:800">"${esc(a.title)}" הסתיימה: סיכום מוכן</div><div class="tiny muted">הגישו ${subs.length} מתוך ${sts.length}${av!=null?` · ממוצע ${av}`:""}${miss?` · ${miss} לא הגישו`:""}</div></div>${IC.chev||""}</div>`); });
-  if(risk.length) todoL.push(`<div class="alert-row" data-jump="riskc"><span class="sq" style="background:var(--bad)"></span><div class="grow"><div style="font-weight:800">${risk.length===1?"תלמיד אחד צריך":`${risk.length} תלמידים צריכים`} תשומת לב</div><div class="tiny muted">${risk.slice(0,3).map(x=>esc(x.st.display_name)).join(", ")}${risk.length>3?" ועוד":""}</div></div>${IC.chev}</div>`);
+  active.filter(a=>aState(a)==="active" && a.due_at && new Date(a.due_at)-new Date() < 2*864e5).forEach(a => { const miss = stsOf(a).filter(s=>!D.last[s.id+"|"+a.id]); if(!miss.length) return;
+    todoL.push(`<div class="alert-row" data-href="#/teacher/a/${a.id}?tab=results"><span class="sq" style="background:var(--warn,#E8A10B)"></span><div class="grow"><div style="font-weight:800">${miss.length} עוד לא הגישו את "${esc(a.title)}"</div><div class="tiny muted">נגמרת ${relDue(a.due_at).replace(/^נסגר[תה]? ?/,"")}: ${miss.slice(0,3).map(s=>esc(s.display_name)).join(", ")}${miss.length>3?" ועוד":""}</div></div>${IC.chev}</div>`); });
+  const endedRow = a => { const sts = stsOf(a).filter(s=>!(new Date(s.created_at) >= new Date(a.due_at)));
+    const subs = sts.map(s=>D.last[s.id+"|"+a.id]).filter(Boolean), miss = sts.filter(s=>!D.last[s.id+"|"+a.id]);
+    const av = subs.length ? Math.round(subs.reduce((t,x)=>t+D.eff(x),0)/subs.length) : null;
+    return `<div class="endrow" data-a="${a.id}"><div class="row" style="gap:12px;align-items:flex-start"><span class="sq" style="margin-top:7px;background:${miss.length?"var(--warn,#E8A10B)":"var(--ok)"}"></span>
+      <div class="grow"><div style="font-weight:800">${esc(a.title)}</div><div class="tiny muted">${esc(clsNames(a))}, הסתיימה ${ago(a.due_at)}</div>
+        <div class="endst"><span><b>${subs.length}/${sts.length}</b> הגישו</span>${av!=null?`<span>ממוצע <b>${av}</b></span>`:""}${miss.length?`<span class="bad">${miss.length} לא הגישו</span>`:`<span class="good">כולם הגישו</span>`}</div>
+        ${miss.length?`<div class="tiny muted" style="margin-top:4px">${miss.slice(0,4).map(s=>esc(s.display_name)).join(", ")}${miss.length>4?` ועוד ${miss.length-4}`:""}. נחשבים 0 בממוצע.</div>`:""}
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="primary sm" data-go="#/teacher/a/${a.id}?tab=results">לתוצאות</button><button class="light sm" data-rev="${a.id}">סיימתי לעבור</button></div></div></div></div>`; };
+  const activeRow = a => { const sts = stsOf(a), n = sts.filter(s=>D.last[s.id+"|"+a.id]).length, p = sts.length ? pct(n, sts.length) : 0, sch = aState(a)==="sched";
+    return `<div class="alert-row" data-href="#/teacher/a/${a.id}${sch?"":"?tab=results"}">${dateTile(a.due_at)}<div class="grow"><div style="font-weight:800">${esc(a.title)} ${sch?`<span class="chip warn">ייפתח ${dm(a.opens_at)}</span>`:""}</div>
+      <div class="tiny muted">${esc(clsNames(a))}${sch?"":`, הגישו ${n} מתוך ${sts.length}`}, ${a.due_at?relDue(a.due_at):"ללא מועד סיום"}</div>${sch||!sts.length?"":`<div class="meter ${p<50?"lo":""}" style="margin-top:6px"><i style="width:${p}%"></i></div>`}</div>${IC.chev}</div>`; };
   $("#tab").innerHTML = `
-    <div class="card key" id="todoc"><div class="hd"><h2>דורש טיפול</h2></div><div id="todol">${todoL.join("") || `<div class="empty" style="padding:18px 20px"><b>הכול בשליטה</b>אין משימה שנסגרת בקרוב בלי הגשות, ואין תלמידים בסיכון.</div>`}</div></div>
-    <div class="card"><div class="bd"><div class="stats" style="--n:4">
-      <div><div class="v">${D.classes.length}</div><div class="k">כיתות</div></div>
-      <div><div class="v">${D.students.length}</div><div class="k">תלמידים</div></div>
-      <div><div class="v">${openA.length}</div><div class="k">משימות פתוחות</div></div>
-      <div><div class="v">${allAvg ?? "–"}</div><div class="k">ממוצע כללי</div></div></div></div></div>
-    <div class="grid2">
-      <div class="card" style="margin:0" id="riskc"><div class="hd"><h2>תלמידים בסיכון</h2><span class="chip ${risk.length?"bad":""}">${risk.length}</span></div>
-        ${risk.length ? risk.slice(0,8).map(x=>`<div class="alert-row" data-href="#/teacher/st/${x.st.id}"><span class="sq" style="background:var(--bad)"></span><div class="grow"><div style="font-weight:800">${esc(x.st.display_name)}</div><div class="tiny muted">${esc(cname[x.st.class_id]||"")}: ${x.why.join(", ")}</div></div>${IC.chev}</div>`).join("") : `<div class="empty"><b>אין התראות</b>תלמיד שלא מגיש או שהציון שלו יורד יופיע כאן.</div>`}
-      </div>
-      <div class="card" style="margin:0"><div class="hd"><h2>נסגרות השבוע</h2></div>
-        ${soon.length ? soon.map(a=>{ const r = subRate(a), p = r.total ? pct(r.n, r.total) : 0; return `<div class="alert-row" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}<div class="grow"><div style="font-weight:800">${esc(a.title)}</div><div class="tiny muted">${relDue(a.due_at)}, הגישו ${r.n} מתוך ${r.total}</div><div class="meter ${p<50?"lo":""}" style="margin-top:6px"><i style="width:${p}%"></i></div></div></div>`; }).join("") : `<div class="empty"><b>שבוע שקט</b>אין משימות שנסגרות ב-7 הימים הקרובים.</div>`}
-      </div>
-    </div>
+    <div class="card key" id="todoc" ${todoL.length?"":"hidden"}><div class="hd"><h2>דורש טיפול</h2><span class="chip bad">${todoL.length||""}</span></div><div id="todol">${todoL.join("")}</div></div>
+    ${ended.length?`<div class="card key endcard" id="endc"><div class="hd"><h2>הסתיימו, מחכות לסקירה</h2><span class="chip sun">${ended.length}</span></div><div id="endl">${ended.map(endedRow).join("")}</div>
+      <div class="tiny muted" style="padding:10px 20px 14px">משימה יורדת מכאן כשמסמנים "סיימתי לעבור", או לבד שבוע אחרי הסיום. כל המשימות נשארות בלשונית משימות.</div></div>`:""}
+    <div class="card"><div class="hd"><h2>פעילות עכשיו</h2><span class="chip">${active.length}</span></div>
+      ${active.length ? active.map(activeRow).join("") : `<div class="empty"><b>אין משימות פעילות</b>משימה שתפרסמו תופיע כאן, עם כמה תלמידים כבר הגישו.<div style="margin-top:12px"><button class="primary sm" id="ovnew">משימה חדשה</button></div></div>`}</div>
+    <button type="button" class="card riskbtn" id="riskb"><span class="sq" style="background:${risk.length?"var(--bad)":"var(--ok)"}"></span><span class="grow" style="text-align:start"><b>תלמידים בסיכון</b><span class="tiny muted" style="display:block">${risk.length?`${risk.slice(0,3).map(x=>esc(x.st.display_name)).join(", ")}${risk.length>3?" ועוד":""}`:"אין כרגע. תלמיד שלא מגיש או שהציון שלו יורד יופיע כאן."}</span></span><span class="chip ${risk.length?"bad":""}">${risk.length}</span>${IC.chev}</button>
     <div class="card"><div class="hd"><h2>הכיתות שלי</h2></div><div class="bd"><div class="tiles">
       ${D.classes.map(c=>{ const sts = D.studentsOf(c.id); const avgs = sts.map(D.studentAvg).filter(x=>x!=null); const avg = avgs.length ? Math.round(avgs.reduce((s,x)=>s+x,0)/avgs.length) : null;
         return `<div class="tile" data-href="#/teacher/c/${c.id}"><div class="row"><div class="t grow">${esc(c.name)}</div>${avg!=null?gbadge(avg):""}</div>
-          <div class="tiny muted" style="margin-top:6px">${sts.length} תלמידים, ${D.asgFor(c.id).filter(a=>a.is_open).length} משימות פתוחות</div></div>`; }).join("") || `<p class="muted">עוד אין כיתות.</p>`}
+          <div class="tiny muted" style="margin-top:6px">${sts.length} תלמידים, ${D.asgFor(c.id).filter(a=>aState(a)==="active").length} משימות פעילות</div></div>`; }).join("") || `<p class="muted">עוד אין כיתות.</p>`}
     </div></div></div>
     <div class="card"><div class="bd row" style="flex-wrap:wrap;gap:12px"><div class="grow" style="min-width:220px"><b>הנתונים שלכם</b><div class="tiny muted">קובץ אקסל עם גיליון ציונים לכל כיתה ורשימת המשימות. טוב לתעודות, לישיבות ולשמירת עותק.</div></div><button class="light sm" id="bkp">הורדת הנתונים שלי</button></div></div>`;
   $$("[data-href]", $("#tab")).forEach(el => el.onclick = () => go(el.dataset.href));
-  $$("[data-jump]", $("#tab")).forEach(el => el.onclick = () => $("#"+el.dataset.jump)?.scrollIntoView({ behavior:"smooth", block:"start" }));
+  $$("[data-go]", $("#tab")).forEach(el => el.onclick = () => go(el.dataset.go));
+  const nb = $("#ovnew"); if(nb) nb.onclick = () => newAssignment(D);
+  $$("[data-rev]", $("#tab")).forEach(b => b.onclick = async () => {
+    const id = b.dataset.rev, a = D.assignments.find(x=>x.id===id), row = b.closest(".endrow");
+    const set = async v => { const { error } = await sb.from("hw_assignments").update({ reviewed_at:v }).eq("id", id); if(error){ toast(error.message); return false; } a.reviewed_at = v; FEED = null; return true; };
+    b.disabled = true; if(!(await set(new Date().toISOString()))){ b.disabled = false; return; }
+    row.remove(); const left = $$("#endl .endrow").length; if(!left) $("#endc")?.remove(); else { const c = $("#endc .chip"); if(c) c.textContent = left; }
+    toastAction(`"${a.title}" ירדה מהסקירה`, "ביטול", async () => { if(await set(null)) tabOverview(D); });
+  });
+  $("#riskb").onclick = () => openRisk(D, risk);
   $("#bkp").onclick = () => exportMyData(D);
   if(TEACHER?.is_admin) Promise.all([sb.rpc("hw_admin_bank", { p_status:"pending" }), sb.rpc("hw_admin_bank", { p_status:"flagged" })]).then(([p, f]) => {
-    const n = (p.data?.length||0) + (f.data?.length||0), box = $("#todol"); if(!n || !box) return;
+    const n = (p.data?.length||0) + (f.data?.length||0), box = $("#todol"); if(!n || !box) return; $("#todoc").hidden = false;
     const row = `<div class="alert-row" data-go="t"><span class="sq" style="background:var(--pri)"></span><div class="grow"><div style="font-weight:800">${n} שאלות במאגר המשותף מחכות לבדיקה</div><div class="tiny muted">בלשונית מורים</div></div>${IC.chev}</div>`;
-    if(box.querySelector(".empty")) box.innerHTML = row; else box.insertAdjacentHTML("beforeend", row);
+    box.insertAdjacentHTML("beforeend", row);
     box.querySelector("[data-go]").onclick = () => document.querySelector('.tabs [data-t="t"]')?.click();
   }).catch(()=>{});
+}
+function openRisk(D, risk){
+  const by = D.classes.map(c=>({ c, list: risk.filter(x=>x.st.class_id===c.id) })).filter(g=>g.list.length);
+  const d = sheet(`<h2>תלמידים בסיכון</h2><p class="muted" style="margin:2px 0 8px">לא הגישו 2 משימות או יותר, ממוצע מתחת ל-60, או ירידה חדה בציון.</p>
+    ${by.length ? by.map(g=>`<h3 class="riskh">${esc(g.c.name)} <span class="chip bad">${g.list.length}</span></h3><div class="rows">${g.list.map(x=>{ const av = D.studentAvg(x.st); return `<div class="r" data-href="#/teacher/st/${x.st.id}"><div class="grow"><div class="t">${esc(x.st.display_name)}</div><div class="sub">${x.why.join(", ")}</div></div><div class="end">${av!=null?gbadge(av):""}${IC.chev}</div></div>`; }).join("")}</div>`).join("") : `<div class="empty"><b>אין תלמידים בסיכון</b>תלמיד שלא מגיש או שהציון שלו יורד יופיע כאן.</div>`}
+    <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="light" id="rk_x">סגירה</button></div>`, true);
+  $("#rk_x", d).onclick = () => d.close();
+  $$("[data-href]", d).forEach(el => el.onclick = () => { d.close(); go(el.dataset.href); });
 }
 function loadXlsx(){ return window.XLSX ? Promise.resolve(window.XLSX) : new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; sc.onload = () => ok(window.XLSX); sc.onerror = () => bad(new Error("לא הצלחנו לטעון את רכיב האקסל. בדקו את החיבור ונסו שוב.")); document.head.appendChild(sc); }); }
 async function exportMyData(D){
@@ -2033,7 +2105,7 @@ async function exportMyData(D){
     D.classes.forEach(c => {
       const sts = D.studentsOf(c.id), asg = D.asgFor(c.id).filter(a=>a.mode!=="practice");
       const head = ["תלמיד/ה", "ממוצע משוקלל", ...asg.map(a => a.title + (+a.weight!==1 ? ` (משקל ${+a.weight})` : ""))];
-      const rows = sts.map(st => [st.display_name, D.studentAvg(st) ?? "", ...asg.map(a => { const x = D.last[st.id+"|"+a.id]; return x ? D.eff(x) : (a.due_at && isPast(a.due_at) ? "לא הוגש" : ""); })]);
+      const rows = sts.map(st => [st.display_name, D.studentAvg(st) ?? "", ...asg.map(a => { const x = D.last[st.id+"|"+a.id]; return x ? D.eff(x) : (D.isMissed(st, a) ? 0 : ""); })]);
       const avgRow = ["ממוצע הכיתה", "", ...asg.map(a => { const v = sts.map(st => D.last[st.id+"|"+a.id]).filter(Boolean).map(D.eff); return v.length ? Math.round(v.reduce((p,q)=>p+q,0)/v.length) : ""; })];
       const ws = X.utils.aoa_to_sheet([head, ...rows, [], avgRow]);
       ws["!cols"] = [{ wch: 22 }, { wch: 14 }, ...asg.map(a => ({ wch: Math.min(28, Math.max(10, a.title.length + 2)) }))];
@@ -2066,7 +2138,7 @@ async function backupAll(){
 }
 function tabAssignments(D){
   const cname = Object.fromEntries(D.classes.map(c=>[c.id,c.name]));
-  const status = a => !a.is_open ? `<span class="chip">טיוטה</span>` : a.opens_at && !isPast(a.opens_at) ? `<span class="chip warn">ייפתח ${dm(a.opens_at)}</span>` : `<span class="chip ok">פתוחה</span>`;
+  const status = aChip;
   const row = a => {
     const sts = a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id));
     const n = sts.filter(s=>D.last[s.id+"|"+a.id]).length, p = sts.length ? pct(n, sts.length) : 0;
@@ -2074,7 +2146,7 @@ function tabAssignments(D){
     return `<div class="r" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}
       <div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div>
         <div class="sub">${a.hw_assignment_classes.length?esc(a.hw_assignment_classes.map(x=>cname[x.class_id]).join(", ")):'<span style="color:var(--bad)">לא משויכת לכיתה</span>'}, ${qn} שאלות</div></div>
-      <div class="end"><div class="hide-m" style="width:110px">${a.is_open?`<div class="tiny muted">${n} מתוך ${sts.length} הגישו</div><div class="meter" style="margin-top:5px"><i style="width:${p}%"></i></div>`:""}</div>${status(a)}${IC.chev}</div></div>`;
+      <div class="end"><div class="hide-m" style="width:110px">${aState(a)==="active"||aState(a)==="ended"?`<div class="tiny muted">${n} מתוך ${sts.length} הגישו</div><div class="meter" style="margin-top:5px"><i style="width:${p}%"></i></div>`:""}</div>${status(a)}${IC.chev}</div></div>`;
   };
   $("#tab").innerHTML = `
     ${!D.classes.length ? `<div class="note">כדי שתלמידים יוכלו להצטרף, צרו קודם כיתה בלשונית "כיתות".</div>` : ""}
@@ -2259,14 +2331,14 @@ async function teacherClass(id){
     </div>
     <div class="card"><div class="hd"><h2>משימות הכיתה</h2><span class="muted small">${D.asgFor(id).length}</span><button class="primary sm" id="cnew">משימה חדשה</button></div>
       <div class="rows">${D.asgFor(id).length ? D.asgFor(id).sort((x,y)=>new Date(y.due_at||y.created_at)-new Date(x.due_at||x.created_at)).map(a=>{ const n = students.filter(st=>D.last[st.id+"|"+a.id]).length, p = students.length ? pct(n, students.length) : 0;
-        const st = !a.is_open ? `<span class="chip">טיוטה</span>` : a.opens_at && !isPast(a.opens_at) ? `<span class="chip warn">ייפתח ${dm(a.opens_at)}</span>` : `<span class="chip ok">פתוחה</span>`;
-        return `<div class="r" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}<div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div><div class="sub">${n} מתוך ${students.length} הגישו</div>${a.is_open&&students.length?`<div class="meter" style="margin-top:6px;max-width:220px"><i style="width:${p}%"></i></div>`:""}</div><div class="end">${st}${IC.chev}</div></div>`; }).join("") : `<div class="empty"><b>עוד אין משימות לכיתה הזאת</b>צרו משימה והיא תשויך לכיתה אוטומטית.</div>`}</div></div>
+        const st = aChip(a);
+        return `<div class="r" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}<div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div><div class="sub">${n} מתוך ${students.length} הגישו</div>${aState(a)==="active"&&students.length?`<div class="meter" style="margin-top:6px;max-width:220px"><i style="width:${p}%"></i></div>`:""}</div><div class="end">${st}${IC.chev}</div></div>`; }).join("") : `<div class="empty"><b>עוד אין משימות לכיתה הזאת</b>צרו משימה והיא תשויך לכיתה אוטומטית.</div>`}</div></div>
     <div class="card"><div class="hd"><h2>גיליון ציונים</h2><span class="muted small">${students.length} תלמידים</span>${students.length&&asg.length?`<button class="light sm" id="csv">אקסל</button>`:""}</div>
       ${students.length ? `<div class="tw"><table>
         <thead><tr><th>תלמיד</th><th class="c">ממוצע</th>${asg.map((a,i)=>`<th class="c" title="${esc(a.title)}">${i+1}${+a.weight!==1?`<span class="muted"> ×${a.weight}</span>`:""}</th>`).join("")}</tr></thead>
         <tbody>${students.map(st=>{ const av = D.studentAvg(st), risk = D.risk(st); return `<tr class="click" data-st="${st.id}"><td><div style="font-weight:800">${risk.length?`<span class="sq" style="display:inline-block;background:var(--bad);margin-inline-end:6px" title="${esc(risk.join(", "))}"></span>`:""}${esc(st.display_name)}</div>${claimed[st.id]===false?`<span class="chip warn" style="margin-top:4px">עוד לא נכנס</span>`:""}</td>
           <td class="c">${av==null?'<span class="muted">–</span>':gbadge(av)}</td>
-          ${asg.map(a=>{ const s=D.last[st.id+"|"+a.id]; return `<td class="c num">${s?`<b style="color:${band(D.eff(s))==="lo"?"var(--bad)":band(D.eff(s))==="hi"?"var(--ok)":"inherit"}">${D.eff(s)}</b>`:(a.due_at&&isPast(a.due_at)?'<span class="no">✗</span>':'<span class="muted">–</span>')}</td>`; }).join("")}</tr>`; }).join("")}</tbody>
+          ${asg.map(a=>{ const s=D.last[st.id+"|"+a.id]; return `<td class="c num">${s?`<b style="color:${band(D.eff(s))==="lo"?"var(--bad)":band(D.eff(s))==="hi"?"var(--ok)":"inherit"}">${D.eff(s)}</b>`:(D.isMissed(st,a)?'<span class="no" title="לא הוגש, נחשב 0">✗</span>':'<span class="muted">–</span>')}</td>`; }).join("")}</tr>`; }).join("")}</tbody>
       </table></div>
       ${asg.length?`<div class="bd" style="padding-top:12px"><p class="muted tiny" style="margin:0">${asg.map((a,i)=>`<b>${i+1}</b> ${esc(a.title)}`).join(" &nbsp;|&nbsp; ")}<br>הממוצע משוקלל לפי משקל המשימה. ✗ = לא הוגש בזמן. לחיצה על תלמיד פותחת את הכרטיס שלו.</p></div>`:""}` : `<div class="empty"><b>עוד אף תלמיד לא נרשם</b>שלחו לקבוצת הכיתה את קישור ההצטרפות, או הוסיפו רשימת שמות.</div>`}
     </div>
@@ -2333,8 +2405,8 @@ async function teacherStudent(id){
       <div class="card" style="margin:0"><div class="hd"><h2>הערות פרטיות</h2><span class="muted tiny">רק אתה רואה</span></div><div class="bd"><textarea id="tn" placeholder="למשל: מתקשה בשברים, דיברתי עם ההורים ב-10.11">${esc(st.teacher_note||"")}</textarea><button class="primary sm" id="tns" style="margin-top:8px">שמירה</button></div></div>
     </div>
     <div class="card"><div class="hd"><h2>משימות</h2>${asg.length?`<button class="light sm" id="scsv">גיליון תלמיד</button>`:""}</div><div class="rows">
-      ${asg.map(a=>{ const s = D.last[st.id+"|"+a.id]; const late = a.due_at && isPast(a.due_at) && !s;
-        return `<div class="r ${s?"":"off"}" data-a="${a.id}" data-sub="${s?.id||""}">${dateTile(a.due_at, late)}<div class="grow"><div class="t">${esc(a.title)}</div><div class="sub">${s?`הוגש ${fmtDate(s.created_at)}${s.manual_score!=null?", ציון תוקן ידנית":""}`:late?"לא הוגש":"עוד לא הוגש"}</div>${a.mode==="practice"?"":`<div class="rowact"><button type="button" class="ghost sm adj" data-adj="${a.id}" aria-label="ביצוע מחדש והתאמות: ${esc(a.title)}">ביצוע מחדש</button>${hasOv(OV[a.id])?`<span class="chip">יש התאמות</span>`:""}</div>`}</div><div class="end">${s?gbadge(D.eff(s)):""}${s?IC.chev:""}</div></div>`; }).join("") || `<div class="empty"><b>אין משימות לכיתה</b></div>`}
+      ${asg.map(a=>{ const s = D.last[st.id+"|"+a.id]; const late = D.isMissed(st, a);
+        return `<div class="r ${s?"":"off"}" data-a="${a.id}" data-sub="${s?.id||""}">${dateTile(a.due_at, late)}<div class="grow"><div class="t">${esc(a.title)}</div><div class="sub">${s?`הוגש ${fmtDate(s.created_at)}${s.manual_score!=null?", ציון תוקן ידנית":""}`:late?"לא הוגש, נחשב 0 בממוצע":a.due_at&&isPast(a.due_at)?"לא הוגש":"עוד לא הוגש"}</div>${a.mode==="practice"?"":`<div class="rowact"><button type="button" class="ghost sm adj" data-adj="${a.id}" aria-label="ביצוע מחדש והתאמות: ${esc(a.title)}">ביצוע מחדש</button>${hasOv(OV[a.id])?`<span class="chip">יש התאמות</span>`:""}</div>`}</div><div class="end">${s?gbadge(D.eff(s)):""}${s?IC.chev:""}</div></div>`; }).join("") || `<div class="empty"><b>אין משימות לכיתה</b></div>`}
     </div></div>
     <div class="card"><div class="hd"><h2>ניהול חשבון</h2></div><div class="bd">
       ${D.reports.some(r=>r.student_id===id)?`<p class="info" style="margin:0 0 12px">התלמיד דיווח שמישהו אחר נכנס בשמו. בדקו את המייל למטה, ואם הוא לא שלו, לחצו "איפוס החשבון".</p>`:""}
@@ -2462,10 +2534,10 @@ function drawAssignHeader(){
   const names = CL.filter(c=>ACL.includes(c.id)).map(c=>c.name);
   const sched = A.is_open && A.opens_at && !isPast(A.opens_at);
   $("#hdrrow").innerHTML = `
-    <span class="chip ${A.is_open?(sched?"warn":"ok"):""}">${!A.is_open?"טיוטה, התלמידים לא רואים":sched?`ייפתח ב-${fmtDate(A.opens_at)}`:"פתוחה לתלמידים"}</span>
+    ${(() => { const st = aState(A); return st==="draft" ? `<span class="chip">טיוטה, התלמידים לא רואים</span>` : st==="sched" ? `<span class="chip warn">ייפתח ב-${fmtDate(A.opens_at)}</span>` : st==="ended" ? `<span class="chip ink">הסתיימה ${fmtDate(A.due_at)}</span>` : st==="closed" ? `<span class="chip">סגורה</span>` : `<span class="chip ok">פעילה, התלמידים רואים</span>`; })()}
     ${A.mode!=="homework"?`<span class="chip ink">${A.mode==="exam"?"מבחן":"תרגול"}${A.time_limit_min?` · ${A.time_limit_min} דק׳`:""}</span>`:""}
     ${names.map(n=>`<span class="chip">${esc(n)}</span>`).join("")}
-    ${A.due_at?`<span class="chip">${relDue(A.due_at)}</span>`:""}
+    ${A.due_at&&!isPast(A.due_at)?`<span class="chip">${relDue(A.due_at)}</span>`:""}
     <span class="grow"></span>
     <button class="${A.is_open?"light":"primary"} sm" id="tog">${A.is_open?"סגירה":"פרסום"}</button>
     ${A.is_open?`<a class="btn wa sm" href="${waShare(assignShareMsg())}" target="_blank" rel="noopener">${IC.wa}הודעה לכיתה</a>`:""}
@@ -2478,11 +2550,36 @@ function drawAssignHeader(){
     if(to && !Q.length) return toast("אי אפשר לפרסם משימה בלי שאלות");
     if(to && !ACL.length) return toast("קודם בחרו כיתה בלשונית הגדרות");
     if(to && dirty) return toast("קודם שמרו את השינויים בשאלות");
-    const { error } = await sb.from("hw_assignments").update({ is_open:to }).eq("id",A.id);
+    const upd = { is_open:to };
+    /* publishing needs a decision about when the task ends: a date, or explicitly none */
+    if(to && A.mode !== "practice"){
+      const r = await askDue(); if(!r) return;
+      if(r.due !== (A.due_at ? new Date(A.due_at).toISOString() : null)) upd.due_at = r.due;
+    }
+    const { error } = await sb.from("hw_assignments").update(upd).eq("id",A.id);
+    if(!error && "due_at" in upd){ A.due_at = upd.due_at; const sd = $("#s_due"); if(sd) sd.value = upd.due_at ? toLoc(upd.due_at) : ""; }
     if(error) return toast(error.message);
     A.is_open = to; drawAssignHeader(); toast(to ? (A.opens_at && !isPast(A.opens_at) ? "מתוזמן. ייפתח לבד במועד" : "פורסם. התלמידים רואים את המשימה") : "המשימה נסגרה");
   };
 }
+const toLoc = d => { const x = new Date(d); return new Date(x.getTime() - x.getTimezoneOffset()*60000).toISOString().slice(0,16); };
+function askDue(){ return new Promise(res => {
+  const at = n => { const d = new Date(); d.setDate(d.getDate()+n); d.setHours(22,0,0,0); return d; };
+  const typed = $("#s_due")?.value ? new Date($("#s_due").value) : null, cur = A.due_at ? new Date(A.due_at) : null;
+  const pre = [typed, cur].find(x => x && !isNaN(x) && !isPast(x)) || at(7), past = cur && isPast(cur);
+  const d = sheet(`<h2>מתי המשימה נגמרת?</h2>
+    <p class="muted" style="margin:2px 0 14px">${past?"<b>המועד שנקבע כבר עבר.</b> ":""}במועד הזה ההגשה נסגרת, מי שלא הגיש נחשב 0 בממוצע, והסיכום מחכה לכם בסקירה.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px" id="dq">${[[1,"מחר"],[3,"בעוד 3 ימים"],[7,"בעוד שבוע"],[14,"בעוד שבועיים"]].map(([n,l])=>`<button type="button" class="light sm" data-n="${n}">${l}</button>`).join("")}</div>
+    <label class="f" for="dq_v">תאריך ושעה</label><input id="dq_v" type="datetime-local" style="font-size:16px" value="${toLoc(pre)}">
+    <p class="err" id="dq_e"></p>
+    <div class="row" style="margin-top:14px;justify-content:space-between;flex-wrap:wrap;gap:8px"><button type="button" class="ghost" id="dq_none">פרסום ללא מועד סיום</button><span class="row" style="gap:8px"><button type="button" class="light" id="dq_x">ביטול</button><button type="button" class="primary" id="dq_ok">פרסום</button></span></div>`);
+  let done = false; const fin = v => { if(done) return; done = true; res(v); if(d.open) d.close(); };
+  d.addEventListener("close", () => fin(undefined), { once:true });
+  $$("#dq button", d).forEach(b => b.onclick = () => { $("#dq_v", d).value = toLoc(at(+b.dataset.n)); $$("#dq button", d).forEach(x => x.classList.toggle("on", x === b)); $("#dq_e", d).textContent = ""; });
+  $("#dq_x", d).onclick = () => fin(undefined);
+  $("#dq_none", d).onclick = () => fin({ due:null });
+  $("#dq_ok", d).onclick = () => { const v = new Date($("#dq_v", d).value); if(isNaN(v)) return $("#dq_e", d).textContent = "בחרו תאריך ושעה"; if(isPast(v)) return $("#dq_e", d).textContent = "המועד שבחרתם כבר עבר"; fin({ due:v.toISOString() }); };
+}); }
 let sortBy = "name";
 async function tabResults(){
   const el = $("#tab"); el.innerHTML = `<p class="muted" style="margin-top:16px">טוען…</p>`; const seq = navSeq;
