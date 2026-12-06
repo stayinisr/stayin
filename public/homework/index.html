@@ -2167,11 +2167,12 @@ function tabOverview(D){
       <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">${ask?`<button class="primary sm" data-xok="${x.aid}|${x.sid}" data-n="${esc(x.sn)}">אישור הארכה</button><button class="light sm" data-xno="${x.aid}|${x.sid}" data-n="${esc(x.sn)}">דחייה</button>`
         :`<button class="primary sm" data-xok="${x.aid}|${x.sid}" data-n="${esc(x.sn)}">הארכה נוספת</button><button class="light sm" data-xzero="${x.aid}|${x.sid}" data-n="${esc(x.sn)}">סגירה עם 0</button>`}</div></div></div></div>`); });
   const endedRow = (a, cid) => { const sts = (cid ? D.studentsOf(cid) : stsOf(a)).filter(s=>!(new Date(s.created_at) >= new Date(a.due_at)));
-    const subs = sts.map(s=>D.last[s.id+"|"+a.id]).filter(Boolean), miss = sts.filter(s=>!D.last[s.id+"|"+a.id]);
+    const subs = sts.map(s=>D.last[s.id+"|"+a.id]).filter(Boolean), miss = sts.filter(s=>D.isMissed(s, a)), onExt = sts.filter(s=>!D.last[s.id+"|"+a.id] && !D.isMissed(s, a));
     const av = subs.length ? Math.round(subs.reduce((t,x)=>t+D.eff(x),0)/subs.length) : null;
     return `<div class="endrow" data-a="${a.id}"><div class="row" style="gap:12px;align-items:flex-start"><span class="sq" style="margin-top:7px;background:${miss.length?"var(--warn,#E8A10B)":"var(--ok)"}"></span>
       <div class="grow"><div style="font-weight:800">${esc(a.title)}</div><div class="tiny muted">${cid?"":esc(clsNames(a))+", "}הסתיימה ${ago(a.due_at)}</div>
-        <div class="endst"><span><b>${subs.length}/${sts.length}</b> הגישו</span>${av!=null?`<span>ממוצע <b>${av}</b></span>`:""}${miss.length?`<span class="bad">${miss.length} לא הגישו</span>`:`<span class="good">כולם הגישו</span>`}</div>
+        <div class="endst"><span><b>${subs.length}/${sts.length}</b> הגישו</span>${av!=null?`<span>ממוצע <b>${av}</b></span>`:""}${miss.length?`<span class="bad">${miss.length} לא הגישו</span>`:""}${onExt.length?`<span>${onExt.length} בהארכה</span>`:""}${!miss.length&&!onExt.length?`<span class="good">כולם הגישו</span>`:""}</div>
+        ${onExt.length?`<div class="tiny muted" style="margin-top:4px">בהארכה: ${onExt.slice(0,4).map(s=>{ const u = D.ext[a.id+"|"+s.id]; return esc(s.display_name) + (u?` (עד ${dm(u)})`:""); }).join(", ")}${onExt.length>4?` ועוד ${onExt.length-4}`:""}</div>`:""}
         ${miss.length?`<div class="tiny muted" style="margin-top:4px">${miss.slice(0,4).map(s=>esc(s.display_name)).join(", ")}${miss.length>4?` ועוד ${miss.length-4}`:""}. נחשבים 0 בממוצע.</div>`:""}
         <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="primary sm" data-go="#/teacher/a/${a.id}?tab=results">לתוצאות</button>${miss.length?`<button class="light sm" data-nudge="${a.id}">פנייה ל-${miss.length} שלא הגישו</button>`:""}<button class="light sm" data-rev="${a.id}">סיימתי לעבור</button></div></div></div></div>`; };
   const activeRow = (a, cid) => { const sts = cid ? D.studentsOf(cid) : stsOf(a), n = sts.filter(s=>D.last[s.id+"|"+a.id]).length, p = sts.length ? pct(n, sts.length) : 0, sch = aState(a)==="sched";
@@ -2242,6 +2243,7 @@ function pickUntil(name){ return new Promise(res => {
 function openNudge(D, a){
   const sts = a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id)).filter(st=>D.isMissed(st, a));
   const xs = Object.fromEntries(D.xreq.filter(x=>x.aid===a.id).map(x=>[x.sid, x.st]));
+  if(!sts.length) return toast("אין תלמידים לפנות אליהם: כולם הגישו או קיבלו הארכה");
   const d = sheet(`<h2>פנייה למי שלא הגיש</h2><p class="muted" style="margin:2px 0 12px">"${esc(a.title)}". כל תלמיד יקבל התראה, ויוכל לבקש הארכה עם הסבר או להשאיר את הציון. הבקשות יגיעו אליכם לסקירה.</p>
     <div class="rows" style="border:1px solid var(--line)">${sts.map(st=>`<label class="chk" style="margin:0;padding:10px 14px;border-bottom:1px solid var(--line)"><input type="checkbox" class="nd_s" value="${st.id}" ${xs[st.id]&&xs[st.id]!=="invited"?"disabled":"checked"}><span>${esc(st.display_name)}${xs[st.id]==="invited"?` <span class="chip">כבר נשלחה פנייה</span>`:xs[st.id]?` <span class="chip">כבר ענה/תה</span>`:""}</span></label>`).join("")}</div>
     <div class="row" style="margin-top:16px;justify-content:flex-end;gap:8px"><button class="light" id="nd_x">ביטול</button><button class="primary" id="nd_go">שליחת פנייה</button></div>`);
