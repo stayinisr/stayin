@@ -1946,6 +1946,7 @@ function pickAssignment(D, n){
     d.oncancel = () => res(null);
   });
 }
+const qKey = q => [String(q.prompt||"").replace(/\s+/g," ").trim(), q.kind, JSON.stringify(q.choices||null), JSON.stringify(q.answer?.formula ?? q.answer?.value ?? q.answer?.index ?? q.answer?.indices ?? q.answer?.accepted ?? null)].join("|");
 const bankSeg = () => `<div class="seg" style="margin-top:16px" role="tablist">${[["mine","השאלות שלי"],["shared","מאגר משותף"],["myshares","השיתופים שלי"]].map(([k,t])=>`<button data-bv="${k}" class="${BANKV===k?"on":""}">${t}</button>`).join("")}</div>`;
 const bindBankSeg = D => $$("[data-bv]").forEach(b => b.onclick = () => { BANKV = b.dataset.bv; tabBank(D); });
 const kindName = k => k==="number"?"מספר":k==="choice"?"אמריקאית":k==="multi"?"כמה תשובות":"מילים";
@@ -1995,26 +1996,47 @@ async function tabBank(D){
   if(BANKV === "shared") return bankSharedView(D);
   if(BANKV === "myshares") return bankMySharesView(D);
   $("#tab").innerHTML = `<p class="muted" style="margin-top:16px">טוען…</p>`;
-  const { data:qs, error } = await sb.from("hw_questions").select("*").order("position");
+  const { data:allq, error } = await sb.from("hw_questions").select("*").order("position");
   if(error) return $("#tab").innerHTML = `<p class="err">${esc(error.message)}</p>`;
   const aname = Object.fromEntries(D.assignments.map(a=>[a.id,a.title]));
+  /* one entry per distinct question; copies in other assignments are listed under it */
+  const G = new Map(); for(const x of allq){ const k = qKey(x); if(!G.has(k)) G.set(k, { ...x, copies:[] }); const g = G.get(k); g.copies.push(x); if(x.bank_hidden === false) g.bank_hidden = false; }
+  for(const g of G.values()) g.bank_hidden = g.copies.every(c=>c.bank_hidden);
+  let showHidden = false;
+  const qs = [...G.values()];
   const topics = [...new Set(qs.map(q=>q.topic).filter(Boolean))].sort();
   $("#tab").innerHTML = `${bankSeg()}
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><input id="bq" type="search" placeholder="חיפוש שאלה" style="flex:1 1 180px;min-width:0"><select id="bt" style="flex:1 1 150px;width:auto"><option value="">כל הנושאים</option>${topics.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div>
-    <p class="muted small" style="margin-top:10px">כל השאלות מכל המשימות שלכם. מסמנים שאלות, ואז מעתיקים אותן למשימה או משתפים אותן במאגר המשותף.</p>
+    <p class="muted small" style="margin-top:10px">כל השאלות מכל המשימות שלכם, כל שאלה פעם אחת. מסמנים שאלות, ואז מעתיקים אותן למשימה, משתפים אותן או מסתירים אותן מהרשימה.</p>
+    <p class="small" id="bhid" style="margin:4px 0 0"></p>
     <div class="card flat"><div class="bd" id="blist"></div></div>
-    <div style="height:90px"></div><div class="dock bankdock" hidden><div class="in"><div class="grow small"><b id="bsel">0</b> שאלות נבחרו</div><button class="light" id="bshare">שיתוף</button><button class="primary" id="bcopy">העתקה למשימה…</button></div></div>`;
+    <div style="height:90px"></div><div class="dock bankdock" hidden><div class="in"><div class="grow small"><b id="bsel">0</b> שאלות נבחרו</div><button class="ghost" id="bhide">הסתרה</button><button class="light" id="bshare">שיתוף</button><button class="primary" id="bcopy">העתקה למשימה…</button></div></div>`;
   const sel = new Set();
   const draw = () => {
     const q = $("#bq").value.trim(), t = $("#bt").value;
-    const list = qs.filter(x => (!q || x.prompt.includes(q)) && (!t || x.topic===t)).slice(0, 150);
+    const nh = qs.filter(x=>x.bank_hidden).length;
+    $("#bhid").innerHTML = nh ? `<button class="ghost sm" id="bhtg" type="button">${showHidden?"חזרה לשאלות":`שאלות מוסתרות (${nh})`}</button>` : "";
+    const tg = $("#bhtg"); if(tg) tg.onclick = () => { showHidden = !showHidden; sel.clear(); $("#bsel").textContent = 0; $(".bankdock").hidden = true; draw(); };
+    $("#bhide").textContent = showHidden ? "החזרה לרשימה" : "הסתרה";
+    $("#bshare").hidden = $("#bcopy").hidden = showHidden;
+    const list = qs.filter(x => !!x.bank_hidden === showHidden && (!q || x.prompt.includes(q)) && (!t || x.topic===t)).slice(0, 150);
     $("#blist").innerHTML = list.length ? list.map(x=>`<label class="q" style="display:flex;gap:12px;cursor:pointer"><input type="checkbox" data-id="${x.id}" ${sel.has(x.id)?"checked":""} style="width:18px;height:18px;margin-top:4px;accent-color:var(--ink);flex:none"><div class="grow">
-      <div class="qmeta">${x.topic?`<span class="chip acc">${esc(x.topic)}</span>`:""}<span>${[x.kind==="number"?"מספר":x.kind==="choice"?"אמריקאית":x.kind==="multi"?"כמה תשובות":"מילים", x.params?"מספרים שונים לכל תלמיד":"", aname[x.assignment_id]?"מתוך: "+esc(aname[x.assignment_id]):""].filter(Boolean).join(", ")}</span></div>
+      <div class="qmeta">${x.topic?`<span class="chip acc">${esc(x.topic)}</span>`:""}<span>${[x.kind==="number"?"מספר":x.kind==="choice"?"אמריקאית":x.kind==="multi"?"כמה תשובות":"מילים", x.params?"מספרים שונים לכל תלמיד":"", (()=>{ const ns = [...new Set(x.copies.map(c=>aname[c.assignment_id]).filter(Boolean))]; return ns.length ? (ns.length>1 ? `ב-${ns.length} משימות: ` : "מתוך: ") + ns.map(esc).join(", ") : ""; })()].filter(Boolean).join(", ")}</span></div>
       <div class="prompt">${esc(x.prompt)}</div></div></label>`).join("") : `<div class="empty"><b>לא נמצאו שאלות</b></div>`;
     math($("#blist"));
     $$("#blist input[type=checkbox]").forEach(cb => cb.onchange = () => { cb.checked ? sel.add(cb.dataset.id) : sel.delete(cb.dataset.id); $("#bsel").textContent = sel.size; $(".bankdock").hidden = !sel.size; });
   };
   $("#bq").oninput = draw; $("#bt").onchange = draw; draw(); bindBankSeg(D);
+  $("#bhide").onclick = async () => {
+    if(!sel.size) return toast("סמנו קודם שאלות");
+    const groups = qs.filter(x=>sel.has(x.id)), ids = groups.flatMap(g=>g.copies.map(c=>c.id)), hide = !showHidden;
+    if(hide && !(await ask(`<h2>להסתיר ${groups.length===1?"שאלה אחת":`${groups.length} שאלות`} מהרשימה?</h2><p class="muted">השאלות נשארות במשימות, והתלמידים והציונים לא מושפעים. אפשר להחזיר אותן בכל רגע מ"שאלות מוסתרות".</p>`, "הסתרה"))) return;
+    const { error } = await sb.from("hw_questions").update({ bank_hidden:hide }).in("id", ids); if(error) return toast(errMsg(error));
+    groups.forEach(g => { g.bank_hidden = hide; g.copies.forEach(c=>c.bank_hidden = hide); });
+    sel.clear(); $("#bsel").textContent = 0; $(".bankdock").hidden = true;
+    if(!qs.some(x=>x.bank_hidden)) showHidden = false;
+    toast(hide ? (groups.length===1 ? "השאלה הוסתרה" : `${groups.length} שאלות הוסתרו`) : "השאלות חזרו לרשימה"); draw();
+  };
   $("#bshare").onclick = () => { if(!sel.size) return toast("סמנו קודם שאלות לשיתוף"); const picked = qs.filter(x=>sel.has(x.id));
     const cids = [...new Set(picked.flatMap(x => (D.assignments.find(a=>a.id===x.assignment_id)?.hw_assignment_classes||[]).map(y=>y.class_id)))];
     shareDialog(picked, classMeta(cids, D.classes)); };
@@ -2023,10 +2045,13 @@ async function tabBank(D){
     const to = await pickAssignment(D, sel.size); if(!to) return;
     const { data:ex } = await sb.from("hw_questions").select("position").eq("assignment_id", to).order("position",{ascending:false}).limit(1);
     let pos = ex?.[0]?.position || 0;
-    const rows = qs.filter(x=>sel.has(x.id)).map(x=>({ assignment_id:to, position:++pos, prompt:x.prompt, kind:x.kind, choices:x.choices, answer:x.answer, points:x.points, figure:x.figure, topic:x.topic, hint:x.hint, hint_penalty:x.hint_penalty, solution:x.solution, params:x.params }));
+    const { data:there } = await sb.from("hw_questions").select("prompt,kind,choices,answer").eq("assignment_id", to); const have = new Set((there||[]).map(qKey));
+    const pickedQ = qs.filter(x=>sel.has(x.id)), fresh = pickedQ.filter(x=>!have.has(qKey(x)));
+    if(!fresh.length) return toast("כל השאלות שבחרתם כבר נמצאות במשימה הזו");
+    const rows = fresh.map(x=>({ assignment_id:to, position:++pos, prompt:x.prompt, kind:x.kind, choices:x.choices, answer:x.answer, points:x.points, figure:x.figure, topic:x.topic, hint:x.hint, hint_penalty:x.hint_penalty, solution:x.solution, params:x.params }));
     const { error } = await sb.from("hw_questions").insert(rows);
     if(error) return toast(error.message);
-    toast(`הועתקו ${rows.length} שאלות`); go("#/teacher/a/"+to+"?tab=questions");
+    toast(`הועתקו ${rows.length} שאלות${pickedQ.length>rows.length?`, ${pickedQ.length-rows.length} כבר היו במשימה`:""}`); go("#/teacher/a/"+to+"?tab=questions");
   };
 }
 
@@ -2744,7 +2769,9 @@ function tabQuestions(){
   draw();
   $("#add").onclick = () => { Q.push({ id:uuid(), assignment_id:A.id, prompt:"", kind:"number", choices:null, answer:{value:""}, points:1, figure:null, topic:Q.length?Q[Q.length-1].topic:null, hint:null, hint_penalty:0, solution:null, params:null, _new:true }); draw(); markDirty(); $$(".qedit").pop().scrollIntoView({behavior:"smooth",block:"start"}); };
   $("#shq").onclick = () => { if(dirty) return toast("שמרו קודם את השינויים"); shareDialog(Q.filter(q=>!q._new), classMeta(ACL, CL)); };
-  $("#imp").onclick = () => openAIGenerator(qs => { qs.forEach(q => { q.assignment_id = A.id; if(!q.topic && Q.length) q.topic = Q[Q.length-1].topic; }); Q.push(...qs); draw(); markDirty(); toast(`נוספו ${qs.length} שאלות. בדקו ולחצו שמירה`); }, classMeta(ACL, CL));
+  $("#imp").onclick = () => openAIGenerator(qs => { const have = new Set(Q.map(qKey)); const fresh = qs.filter(q => { const k = qKey(q); if(have.has(k)) return false; have.add(k); return true; }); const skip = qs.length - fresh.length;
+    fresh.forEach(q => { q.assignment_id = A.id; if(!q.topic && Q.length) q.topic = Q[Q.length-1].topic; }); Q.push(...fresh); draw(); if(fresh.length) markDirty();
+    toast(fresh.length ? `נוספו ${fresh.length} שאלות${skip?`, ${skip} כבר היו במשימה ולא נוספו שוב`:""}. בדקו ולחצו שמירה` : "כל השאלות כבר נמצאות במשימה"); }, classMeta(ACL, CL));
   $("#qlist").addEventListener("input", e => {
     const box = e.target.closest(".qedit"); if(!box) return;
     const i = +box.dataset.i, q = Q[i], f = e.target.dataset.f, v = e.target.value; if(!f) return;
