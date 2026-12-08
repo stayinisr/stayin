@@ -585,6 +585,38 @@
   .clsgrp.open .clsh{background:var(--soft)}
   .clsb{display:none}.clsgrp.open .clsb{display:block}
   .clsb .endrow,.clsb .alert-row{padding-inline-start:34px}
+  .wiz{display:flex;flex-direction:column;gap:10px}
+  .wstep{background:var(--card);border:1px solid var(--line);transition:border-color .3s,box-shadow .3s}
+  .wstep.open{border-color:var(--line-2);box-shadow:0 10px 26px -14px rgba(15,30,61,.25)}
+  .wsh{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:12px 16px;border:0;background:transparent;color:var(--ink);font-weight:400;text-align:start}
+  .wsh:hover{background:transparent;color:var(--ink)}
+  .wsh b{display:block;font-size:17px}
+  .wsum{display:block;font-size:13.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62vw}
+  .wnum{position:relative;flex:none;width:32px;height:32px;display:grid;place-items:center;border:1.5px solid var(--line-2);color:var(--muted);font-weight:700;transition:background .35s,border-color .35s,color .35s}
+  .wnum .ok{position:absolute;opacity:0;transform:scale(.4);transition:opacity .25s,transform .35s cubic-bezier(.3,1.6,.5,1)}
+  .wstep.open .wnum{border-color:var(--pri);background:var(--pri);color:#fff}
+  .wstep.done{background:var(--ok-wash,#EAF7EF);border-color:#BFE3CC}
+  .wstep.done .wnum{background:var(--ok);border-color:var(--ok);color:#fff}
+  .wstep.done .wnum .n{opacity:0}
+  .wstep.done .wnum .ok{opacity:1;transform:none}
+  .wstep.justdone .wnum{animation:wpop .55s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes wpop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+  .wstep.locked{opacity:.55}
+  .wstep.locked .wsh{cursor:default}
+  .wedit{display:none;font-size:13.5px;font-weight:600;color:var(--pri)}
+  .wstep.done .wedit{display:inline}
+  .wsb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s ease}
+  .wstep.open .wsb{grid-template-rows:1fr}
+  .wsbi{overflow:hidden;min-height:0}
+  .wstep.open .wsbi{padding:0 16px 16px}
+  .wsbi > #tab > .card{border:0;box-shadow:none;margin:0}
+  .wsbi > #tab > .card > .bd{padding:4px 0}
+  .wnav{position:sticky;bottom:calc(var(--dock-h,0px) + 0px);z-index:5;display:flex;gap:10px;align-items:center;margin:16px -16px -16px;padding:12px 16px;background:var(--card);border-top:1px solid var(--line)}
+  .wnav button{min-height:46px;min-width:110px}
+  [data-theme=dark] .wstep.done{background:#12301F;border-color:#24563A}
+  @media (prefers-reduced-motion:reduce){.wsb,.wnum,.wnum .ok{transition:none}.wstep.justdone .wnum{animation:none}}
+  body.has-tnav .wnav{bottom:calc(64px + env(safe-area-inset-bottom))}
+  @media (min-width:1000px){ body.has-tnav .wnav{bottom:0} }
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -919,6 +951,7 @@ async function route(){
     if(c?.aid && Date.now() - c.t < 12*36e5){ try{ sessionStorage.setItem("hw-ai-reopen", "1"); }catch(_){} return location.replace("#/teacher/a/"+c.aid+"?tab=questions"); }
     return location.replace("#/teacher"); }
   if(h.startsWith("#/teacher/a/")) return teacherAssignment(h.split("/")[3]);
+  if(h.startsWith("#/teacher/new")) return teacherNewAssignment(h.split("?")[1]);
   if(h.startsWith("#/teacher/c/")) return teacherClass(h.split("/")[3]);
   if(h.startsWith("#/teacher/st/")) return teacherStudent(h.split("/")[3]);
   if(h.startsWith("#/teacher/print/")) return teacherPrint(h.split("/")[3]);
@@ -2126,26 +2159,118 @@ async function teacherHome(){
   teacherNav(tab, show);
   show(tab);
 }
-async function newAssignment(D, preset){
-  const cls = D.classes;
-  const d = sheet(`<h2>משימה חדשה</h2>
-    <label class="f" for="na_t">שם</label><input id="na_t" type="text" value="${esc(preset?.title||"")}" placeholder="למשל: טרפז – תרגול">
-    <label class="f">סוג</label><div class="seg" id="na_m"><button data-m="homework" class="on">שיעורי בית</button><button data-m="exam">מבחן</button><button data-m="practice">תרגול</button></div>
-    <label class="f">כיתות</label>${cls.length ? cls.map(c=>`<label class="chk" style="margin:6px 0"><input type="checkbox" class="na_c" value="${c.id}" ${cls.length===1||c.id===preset?.class_id?"checked":""}><span>${esc(c.name)}</span></label>`).join("") : `<p class="muted small">אין עדיין כיתות. אפשר לבחור אחר כך.</p>`}
-    <div class="row" style="margin-top:20px;justify-content:flex-end"><button class="light" id="na_x">ביטול</button><button class="primary" id="na_ok">יצירה</button></div>`);
-  let mode = "homework";
-  $$("#na_m button", d).forEach(b => b.onclick = () => { mode = b.dataset.m; $$("#na_m button", d).forEach(x=>x.classList.toggle("on", x===b)); });
-  $("#na_x", d).onclick = () => d.close();
-  setTimeout(()=>$("#na_t",d)?.focus(),30);
-  $("#na_ok", d).onclick = async () => {
-    const title = $("#na_t", d).value.trim() || "משימה חדשה";
-    const ins = { title, is_open:false, mode, show_results:true, max_attempts: mode==="practice" ? null : mode==="exam" ? 1 : 2, reroll: mode!=="exam", time_limit_min: mode==="exam" ? 45 : null };
-    const { data, error } = await sb.from("hw_assignments").insert(ins).select("id").single();
-    if(error) return toast(error.message);
-    const ch = $$(".na_c:checked", d).map(x=>x.value);
-    if(ch.length) await sb.from("hw_assignment_classes").insert(ch.map(c=>({ assignment_id:data.id, class_id:c })));
-    d.close(); go("#/teacher/a/"+data.id+"?tab=questions");
+function newAssignment(D, preset){
+  const q = new URLSearchParams(); if(preset?.class_id) q.set("c", preset.class_id); if(preset?.title) q.set("t", preset.title);
+  go("#/teacher/new" + (q.toString() ? "?" + q : ""));
+}
+async function teacherNewAssignment(qs){
+  if(!(await requireTeacher())) return;
+  teacherNav("a");
+  const p = new URLSearchParams(qs||""), seq = navSeq;
+  const { data:cl } = await sb.from("hw_classes").select(CL_COLS).order("created_at"); if(seq!==navSeq) return;
+  CL = cl || []; Q = []; removed = []; dirty = false;
+  ACL = p.get("c") ? [p.get("c")] : CL.length === 1 ? [CL[0].id] : [];
+  A = { _new:true, title:p.get("t")||"", description:"", mode:"homework", is_open:false, show_results:true, max_attempts:2, reroll:true, shuffle:false, weight:1, time_limit_min:null };
+  assignWizard(0);
+}
+const modeDefaults = m => ({ max_attempts: m==="practice" ? null : m==="exam" ? 1 : 2, reroll: m!=="exam", time_limit_min: m==="exam" ? 45 : null });
+/* building a task as one continuous page: each finished step folds into a green summary line and the next one opens below it */
+function assignWizard(start){
+  const STEPS = ["פרטים", "שאלות", "הגדרות", "בדיקה ופרסום"];
+  const key = "hw-wiz-" + (A.id || "new");
+  let reach = 0; try{ reach = +sessionStorage.getItem(key) || 0; }catch(e){}
+  if(!A._new){ reach = Math.max(reach, ACL.length && A.title ? 1 : 0, Q.length ? 2 : 0); }
+  let cur = start != null ? Math.min(start, reach) : Math.min(reach, 3);
+  const mName = { homework:"שיעורי בית", exam:"מבחן", practice:"תרגול חופשי" };
+  const summary = i => i===0 ? [A.title, mName[A.mode], CL.filter(c=>ACL.includes(c.id)).map(c=>c.name).join(", ")].filter(Boolean).join(" · ")
+    : i===1 ? (Q.length ? `${Q.length} שאלות` : "") : i===2 ? [A.mode==="practice" ? "בלי הגבלת ניסיונות" : A.max_attempts ? (A.max_attempts===1 ? "הגשה אחת" : `${A.max_attempts} ניסיונות`) : "ללא הגבלה", A.time_limit_min ? `${A.time_limit_min} דקות` : "", A.show_results ? "ציון מוצג" : "ציון מוסתר"].filter(Boolean).join(" · ") : "";
+  app().innerHTML = `${backBtn("כל המשימות","#/teacher?tab=a")}
+    <h1 id="ttl">${A._new ? "משימה חדשה" : esc(A.title)}</h1>
+    <p class="muted" style="margin:4px 0 14px">טיוטה. התלמידים יראו את המשימה רק אחרי הפרסום בשלב האחרון.</p>
+    <div class="wiz" id="wiz">${STEPS.map((t,i)=>`<section class="wstep" data-i="${i}"><button type="button" class="wsh" aria-expanded="false"><span class="wnum"><span class="n">${i+1}</span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="grow"><b>${t}</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"></div></div></section>`).join("")}</div>`;
+  const secs = $$(".wstep");
+  const paint = () => secs.forEach((sec, i) => {
+    sec.classList.toggle("open", i===cur); sec.classList.toggle("done", i<reach && i!==cur); sec.classList.toggle("locked", i>reach);
+    $(".wsh", sec).setAttribute("aria-expanded", String(i===cur)); $(".wsh", sec).disabled = i>reach;
+    $(".wsum", sec).textContent = i!==cur && i<reach ? summary(i) : "";
+  });
+  const body = i => $(".wsbi", secs[i]);
+  const nav = (i, nextLabel) => `<div class="wnav">${i ? `<button type="button" class="light" id="wback">חזרה</button>` : ""}<span class="grow"></span><button type="button" class="primary" id="wnext">${nextLabel||"המשך"}</button></div>`;
+  const render = i => {
+    /* the step that folds away keeps its look while it animates, but gives up its ids so the new step owns them */
+    secs.forEach((sec, j) => { if(j === i) return; $$("[id]", body(j)).forEach(e => e.removeAttribute("id")); setTimeout(() => { if(j !== cur) body(j).innerHTML = ""; }, 420); });
+    const b = body(i);
+    if(i === 0){ b.innerHTML = `<div id="tab"></div>` + nav(0); tabSettings("details"); }
+    if(i === 1){ b.innerHTML = `<div id="tab"></div>` + nav(1); tabQuestions(); }
+    if(i === 2){ b.innerHTML = `<p class="muted small" style="margin:0 0 8px">ההגדרות כבר מותאמות לסוג המשימה. אפשר פשוט להמשיך.</p><div id="tab"></div>` + nav(2); tabSettings("settings"); }
+    if(i === 3){ b.innerHTML = `<div class="card"><div class="bd" id="wpub"></div></div><h3 style="margin:18px 0 8px">כך התלמידים יראו את המשימה</h3><div id="tab"></div>` + nav(3, A.mode==="practice" ? "פרסום" : "פרסום"); drawPublish(); tabPreview(); }
+    const back = $("#wback", b); if(back) back.onclick = () => go_(i-1);
+    $("#wnext", b).onclick = () => next(i);
   };
+  const go_ = (i, scroll = true) => {
+    if(i === cur || i > reach) return;
+    if(cur === 1 && dirty && i !== 1){ toast("שמרו קודם את השינויים בשאלות, או לחצו המשך"); return; }
+    cur = i; paint(); render(i);
+    if(scroll) setTimeout(() => secs[i].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }), 60);
+  };
+  const advance = i => { reach = Math.max(reach, i+1); try{ sessionStorage.setItem(key, String(reach)); }catch(e){}
+    secs[i].classList.add("justdone"); setTimeout(() => secs[i].classList.remove("justdone"), 700); go_(i+1); };
+  const next = async i => {
+    const btn = $("#wnext", body(i)); btn.disabled = true; const label = btn.textContent; btn.textContent = "שומר…";
+    const done = ok => { btn.disabled = false; btn.textContent = label; return ok; };
+    if(i === 0){
+      if(!$("#s_title").value.trim()) { done(); $("#s_title").focus(); return toast("תנו שם למשימה"); }
+      if(CL.length && !$$(".s_cls:checked").length) { done(); return toast("בחרו לפחות כיתה אחת"); }
+      const mode = $("#s_mode button.on")?.dataset.m || "homework", changed = A._new || mode !== A.mode;
+      if(A._new){
+        const { data, error } = await sb.from("hw_assignments").insert({ title:$("#s_title").value.trim(), is_open:false, mode, show_results:true, ...modeDefaults(mode) }).select("*").single();
+        if(error){ done(); return toast(error.message); }
+        const keep = { desc:$("#s_desc").value, cls:$$(".s_cls:checked").map(x=>x.value) };
+        A = data; ACL = [];
+        if(keep.cls.length){ const r = await sb.from("hw_assignment_classes").insert(keep.cls.map(c=>({ assignment_id:A.id, class_id:c }))); if(r.error){ done(); return toast(r.error.message); } ACL = keep.cls; }
+        if(keep.desc){ await sb.from("hw_assignments").update({ description:keep.desc }).eq("id", A.id); A.description = keep.desc; }
+        history.replaceState(null, "", "#/teacher/a/" + A.id);
+        try{ sessionStorage.setItem("hw-wiz-" + A.id, "1"); }catch(e){}
+      } else {
+        if(!(await $("#tab")._save(true))) return done();
+        if(changed){ const md = modeDefaults(mode); await sb.from("hw_assignments").update(md).eq("id", A.id); Object.assign(A, md); }
+      }
+      $("#ttl").textContent = A.title; done(); return advance(0);
+    }
+    if(i === 1){
+      if(dirty && $("#save")){ await $("#save").onclick(); if(dirty) return done(); }
+      if(!Q.length){ done(); return toast("הוסיפו לפחות שאלה אחת"); }
+      done(); return advance(1);
+    }
+    if(i === 2){ if(!(await $("#tab")._save(true))) return done(); done(); return advance(2); }
+    if(i === 3){ return publish(btn, done); }
+  };
+  let pubDue;
+  const drawPublish = () => {
+    const el = $("#wpub"); if(!el) return;
+    if(A.mode === "practice"){ el.innerHTML = `<b>תרגול חופשי</b><div class="muted small">אין מועד סיום: התרגול נשאר פתוח, ותוכלו לסגור אותו מתי שתרצו.</div>`; pubDue = null; return; }
+    const at = n => { const d = new Date(); d.setDate(d.getDate()+n); d.setHours(22,0,0,0); return d; };
+    const pre = A.due_at && !isPast(A.due_at) ? new Date(A.due_at) : at(7); pubDue = pre.toISOString();
+    el.innerHTML = `<b>מתי המשימה נגמרת?</b><div class="muted small" style="margin:2px 0 10px">במועד הזה ההגשה נסגרת, מי שלא הגיש נחשב 0, והסיכום מחכה לכם בסקירה.</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px" id="dq">${[[1,"מחר"],[3,"בעוד 3 ימים"],[7,"בעוד שבוע"],[14,"בעוד שבועיים"]].map(([n,l])=>`<button type="button" class="light sm" data-n="${n}">${l}</button>`).join("")}<button type="button" class="light sm" data-n="0">ללא מועד סיום</button></div>
+      <label class="f" for="wp_v">תאריך ושעה</label><input id="wp_v" type="datetime-local" style="font-size:16px" value="${toLoc(pre)}">
+      <p class="tiny muted" id="wp_none" hidden style="margin:6px 0 0">המשימה תישאר פתוחה עד שתסגרו אותה.</p>`;
+    $$("#dq button", el).forEach(b => b.onclick = () => { const n = +b.dataset.n; $$("#dq button", el).forEach(x => x.classList.toggle("on", x === b));
+      $("#wp_v", el).disabled = !n; $("#wp_none", el).hidden = !!n; if(n){ $("#wp_v", el).value = toLoc(at(n)); pubDue = at(n).toISOString(); } else pubDue = null; });
+    $("#wp_v", el).onchange = () => { const v = new Date($("#wp_v", el).value); pubDue = isNaN(v) ? undefined : v.toISOString(); };
+  };
+  const publish = async (btn, done) => {
+    if(!Q.length){ done(); return toast("אין שאלות במשימה"); }
+    if(!ACL.length){ done(); return toast("בחרו כיתה בשלב הפרטים"); }
+    if(pubDue === undefined || (pubDue && isPast(pubDue))){ done(); return toast("בחרו מועד סיום בעתיד, או ללא מועד סיום"); }
+    const { error } = await sb.from("hw_assignments").update({ is_open:true, ...(A.mode==="practice" ? {} : { due_at:pubDue }) }).eq("id", A.id);
+    if(error){ done(); return toast(error.message); }
+    try{ sessionStorage.removeItem(key); }catch(e){}
+    secs[3].classList.add("done", "justdone");
+    setTimeout(() => { toast(A.opens_at && !isPast(A.opens_at) ? "מתוזמן. המשימה תיפתח לבד במועד" : "פורסם! התלמידים רואים את המשימה"); teacherAssignment(A.id + "?tab=results"); }, 650);
+  };
+  secs.forEach((sec, i) => $(".wsh", sec).onclick = () => go_(i));
+  paint(); render(cur);
 }
 function tabOverview(D){
   setTimeout(() => { const t = $("#tab"); if(t && !$("#wlc")){ t.insertAdjacentHTML("afterbegin", welcomeCard("hw-help-t", "כל מה שאפשר לעשות באתר בכמה דקות: כיתות, משימות, בניית שאלות עם AI, ציונים והמאגר המשותף.")); bindWelcome("hw-help-t", "teachers"); } });
@@ -2703,6 +2828,7 @@ async function teacherAssignment(idq){
   if(seq!==navSeq) return;
   if(error || !a){ app().innerHTML = `${backBtn("לוח ניהול","#/teacher?tab=a")}<div class="card"><div class="empty"><b>המשימה לא נמצאה</b></div></div>`; return; }
   A = a; Q = qq || []; removed = []; dirty = false; CL = cl || []; ACL = (acl||[]).map(x=>x.class_id);
+  if(aState(A) === "draft") return assignWizard(({ questions:1, preview:3, settings: ACL.length ? 2 : 0 })[new URLSearchParams(qs||"").get("tab")] ?? null);
   app().innerHTML = `
     ${backBtn("כל המשימות","#/teacher?tab=a")}
     <h1 id="ttl">${esc(a.title)}</h1>
@@ -3420,19 +3546,21 @@ function tabPreview(){
   };
   $("#pvcheck").onclick = () => mark(false); $("#pvshow").onclick = () => mark(true); $("#pvreset").onclick = () => tabPreview();
 }
-function tabSettings(){
+function tabSettings(part){
   const el = $("#tab");
   const loc = d => d ? new Date(new Date(d).getTime() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,16) : "";
   el.innerHTML = `<div class="card"><div class="bd">
+    <div data-part="details">
     <label class="f" for="s_title">שם המשימה</label><input id="s_title" type="text" value="${esc(A.title)}">
     <label class="f">סוג</label><div class="seg" id="s_mode"><button data-m="homework">שיעורי בית</button><button data-m="exam">מבחן</button><button data-m="practice">תרגול חופשי</button></div>
     <p class="muted tiny" id="s_mode_d" style="margin:6px 0 0"></p>
     <label class="f">כיתות</label>
     ${CL.length ? CL.map(c=>`<label class="chk" style="margin:6px 0"><input type="checkbox" class="s_cls" value="${c.id}" ${ACL.includes(c.id)?"checked":""}><span>${esc(c.name)}</span></label>`).join("") : `<p class="muted small">אין עדיין כיתות.</p>`}
     <label class="f" for="s_desc">הוראות לתלמידים <span class="muted">לא חובה</span></label><textarea id="s_desc">${esc(A.description||"")}</textarea>
+    </div><div data-part="settings">
     <div class="grid2" style="gap:0 16px">
       <div><label class="f" for="s_open">פתיחה אוטומטית <span class="muted">לא חובה</span></label><input id="s_open" type="datetime-local" value="${loc(A.opens_at)}"></div>
-      <div><label class="f" for="s_due">מועד אחרון <span class="muted">לא חובה</span></label><input id="s_due" type="datetime-local" value="${loc(A.due_at)}"></div>
+      <div id="s_due_w"><label class="f" for="s_due">מועד אחרון <span class="muted">לא חובה</span></label><input id="s_due" type="datetime-local" value="${loc(A.due_at)}"></div>
       <div><label class="f" for="s_att">ניסיונות לכל תלמיד</label><select id="s_att">${[1,2,3,5].map(n=>`<option value="${n}" ${A.max_attempts===n?"selected":""}>${n===1?"הגשה אחת":n}</option>`).join("")}<option value="" ${A.max_attempts==null?"selected":""}>ללא הגבלה</option></select></div>
       <div><label class="f" for="s_w">משקל בממוצע</label><select id="s_w">${[0.5,1,2,3].map(n=>`<option value="${n}" ${+A.weight===n?"selected":""}>×${n}</option>`).join("")}</select></div>
       <div id="s_tl_w"><label class="f" for="s_tl">זמן למבחן בדקות <span class="muted">ריק = בלי הגבלה</span></label><input id="s_tl" type="number" min="1" max="600" value="${A.time_limit_min??""}"></div>
@@ -3440,26 +3568,29 @@ function tabSettings(){
     <label class="chk" style="margin-top:18px"><input type="checkbox" id="s_reroll" ${A.reroll?"checked":""}><span>מספרים חדשים בכל ניסיון<br><span class="muted small">כל ניסיון נוסף מקבל מספרים אחרים, כך שאי אפשר לנחש עד שיוצא "נכון".</span></span></label>
     <label class="chk"><input type="checkbox" id="s_shuf" ${A.shuffle?"checked":""}><span>ערבוב סדר השאלות והתשובות לכל תלמיד<br><span class="muted small">כל תלמיד מקבל סדר אחר, וזה מקשה על העתקות.</span></span></label>
     <label class="chk"><input type="checkbox" id="s_show" ${A.show_results?"checked":""}><span>להראות לתלמיד ציון ותשובות נכונות אחרי ההגשה<br><span class="muted small">אם תכבו, התלמידים יראו רק "הוגש". אפשר להדליק אחר כך.</span></span></label>
-    <div class="row" style="margin-top:20px"><button class="primary" id="s_save">שמירת ההגדרות</button></div>
+    </div>
+    <div class="row" style="margin-top:20px" id="s_saver"><button class="primary" id="s_save">שמירת ההגדרות</button></div>
   </div></div>
-  <div class="card"><div class="hd"><h2>עוד פעולות</h2></div><div class="bd"><div class="row"><button class="light sm" id="s_dup">שכפול המשימה</button><button class="light sm" onclick="go('#/teacher/print/${A.id}')">הדפסה כדף עבודה</button><button class="btn-danger sm" id="s_del">מחיקת המשימה</button></div></div></div>`;
+  <div class="card" id="s_more"><div class="hd"><h2>עוד פעולות</h2></div><div class="bd"><div class="row"><button class="light sm" id="s_dup">שכפול המשימה</button><button class="light sm" onclick="go('#/teacher/print/${A.id}')">הדפסה כדף עבודה</button><button class="btn-danger sm" id="s_del">מחיקת המשימה</button></div></div></div>`;
   let mode = A.mode;
   const desc = { homework:"הגשה עם ציון שנכנס לממוצע.", exam:"עם שעון. השעון מתחיל כשהתלמיד לוחץ התחלה, ובסוף הזמן התשובות נשלחות לבד.", practice:"בלי ציון בממוצע, בלי הגבלת ניסיונות, ותמיד מראה תשובות." };
   const drawMode = () => { $$("#s_mode button").forEach(b=>b.classList.toggle("on", b.dataset.m===mode)); $("#s_mode_d").textContent = desc[mode]; $("#s_tl_w").style.display = mode==="exam" ? "" : "none"; };
   $$("#s_mode button").forEach(b => b.onclick = () => { mode = b.dataset.m; if(mode==="exam" && !$("#s_tl").value) $("#s_tl").value = 45; drawMode(); });
   drawMode();
-  $("#s_save").onclick = async () => {
+  if(part){ $$("[data-part]", el).forEach(x => x.hidden = x.dataset.part !== part); $("#s_saver").hidden = true; $("#s_more").hidden = true; if(part === "settings") $("#s_due_w").hidden = true; }
+  const save = el._save = async (quiet) => {
     const iso = id => $(id).value ? new Date($(id).value).toISOString() : null;
     const upd = { title:$("#s_title").value.trim()||"משימה ללא שם", description:$("#s_desc").value, mode, opens_at:iso("#s_open"), due_at:iso("#s_due"),
       max_attempts: $("#s_att").value? +$("#s_att").value : null, weight:+$("#s_w").value, time_limit_min: mode==="exam" && $("#s_tl").value ? Math.max(1,+$("#s_tl").value) : null,
       shuffle:$("#s_shuf").checked, reroll:$("#s_reroll").checked, show_results:$("#s_show").checked };
     const { error } = await sb.from("hw_assignments").update(upd).eq("id",A.id);
-    if(error) return toast(error.message);
+    if(error){ toast(error.message); return false; }
     const want = $$(".s_cls:checked").map(x=>x.value), add = want.filter(x=>!ACL.includes(x)), del = ACL.filter(x=>!want.includes(x));
-    if(add.length){ const r = await sb.from("hw_assignment_classes").insert(add.map(c=>({ assignment_id:A.id, class_id:c }))); if(r.error) return toast(r.error.message); }
-    if(del.length){ const r = await sb.from("hw_assignment_classes").delete().eq("assignment_id",A.id).in("class_id",del); if(r.error) return toast(r.error.message); }
-    ACL = want; Object.assign(A, upd); $("#ttl").textContent = A.title; drawAssignHeader(); toast("ההגדרות נשמרו");
+    if(add.length){ const r = await sb.from("hw_assignment_classes").insert(add.map(c=>({ assignment_id:A.id, class_id:c }))); if(r.error){ toast(r.error.message); return false; } }
+    if(del.length){ const r = await sb.from("hw_assignment_classes").delete().eq("assignment_id",A.id).in("class_id",del); if(r.error){ toast(r.error.message); return false; } }
+    ACL = want; Object.assign(A, upd); $("#ttl").textContent = A.title; if($("#hdrrow")) drawAssignHeader(); if(!quiet) toast("ההגדרות נשמרו"); return true;
   };
+  $("#s_save").onclick = () => save();
   $("#s_dup").onclick = async () => {
     const { data:n, error } = await sb.from("hw_assignments").insert({ title:A.title+" (עותק)", description:A.description, is_open:false, show_results:A.show_results, max_attempts:A.max_attempts, mode:A.mode, time_limit_min:A.time_limit_min, reroll:!!A.reroll, shuffle:A.shuffle, weight:A.weight }).select("id").single();
     if(error) return toast(error.message);
