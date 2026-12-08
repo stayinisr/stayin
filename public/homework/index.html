@@ -654,6 +654,23 @@
   #ncw .wnav{position:static}
   [hidden]{display:none!important}
   .wnav,body.has-tnav .wnav{position:static!important;margin:18px -16px -16px;bottom:auto}
+  .qhow{font-weight:800;font-size:16px;margin:4px 0 10px}
+  .qadd button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .qadd button small{display:none}
+  .qadd.big{grid-template-columns:1fr;gap:10px}
+  .qadd.big button{min-height:72px;align-items:flex-start;text-align:start;padding:12px 16px}
+  .qadd.big button b{font-size:16.5px}
+  .qadd.big button small{display:block;font-weight:400;font-size:13.5px;opacity:.85}
+  .qadd:not(.big) button b{font-weight:700}
+  .aiflow{margin-top:14px;border-color:var(--line-2)}
+  .aiflow > .bd{padding:16px}
+  .gsub{margin-top:14px}
+  .gsub .wstep.open .wsbi{padding:0 14px 14px}
+  .gnav{display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+  .gnav button{min-height:44px;min-width:100px}
+  .wstep{scroll-margin-top:76px}
+  .gsub .row:has(> #g_cgpt){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .gsub .row:has(> #g_cgpt) > *{justify-content:center;text-align:center}
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -2264,7 +2281,7 @@ function assignWizard(start){
     if(i === cur || i > reach) return;
     if(cur === 1 && dirty && i !== 1){ toast("שמרו קודם את השינויים בשאלות, או לחצו המשך"); return; }
     cur = i; paint(); render(i);
-    if(scroll) setTimeout(() => secs[i].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }), 60);
+    if(scroll) setTimeout(() => secs[i].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }), 430);
   };
   const advance = i => { reach = Math.max(reach, i+1); try{ sessionStorage.setItem(key, String(reach)); }catch(e){}
     secs[i].classList.add("justdone"); setTimeout(() => secs[i].classList.remove("justdone"), 700); go_(i+1); };
@@ -3331,11 +3348,11 @@ async function shareDialog(qs, meta){
     try{ const n = await bankShare(ids, t); d.close(); toast(n===1 ? "השאלה נשלחה לבדיקה ותיכנס למאגר אחרי האישור השבועי" : `${n} שאלות נשלחו לבדיקה ויכנסו למאגר אחרי האישור השבועי`); }catch(e){ d.querySelector("#sherr").textContent = e.message; }
   };
 }
-function openAIGenerator(onAdd, meta, back){
-  const d = sheet(`
+function openAIGenerator(onAdd, meta, back, host){
+  const html = (`
     <h2>בנייה עם AI</h2>
     <p class="muted small" style="margin:6px 0 0">כל AI עובד: ChatGPT, Gemini או Claude. ממלאים מה צריך, שולחים ל-AI, ומדביקים כאן את מה שהוא מחזיר.</p>
-    <div class="seg" id="g_src" style="margin-top:16px"><button data-v="topic" class="on">שאלות חדשות בנושא</button><button data-v="sheet">המרת דף עבודה</button></div>
+    <div class="wiz gsub"><section class="wstep" data-g="0"><button type="button" class="wsh"><span class="wnum"><span class="n">1</span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="grow"><b>על מה השאלות?</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"><div class="seg" id="g_src" style="margin-top:16px"><button data-v="topic" class="on">שאלות חדשות בנושא</button><button data-v="sheet">המרת דף עבודה</button></div>
     <div id="g_topic">
       <div class="row" style="margin-top:4px">
         <div class="grow" style="min-width:140px"><label class="f" for="g_t">נושא</label><input id="g_t" type="text" placeholder="למשל: טרפז, חוק שני של ניוטון"></div>
@@ -3349,7 +3366,7 @@ function openAIGenerator(onAdd, meta, back){
     </div>
     <div id="g_sheetbox" style="display:none"><p class="info small" style="margin:12px 0 0">ב-ChatGPT, ב-Claude או ב-Gemini מצרפים צילום או PDF של הדף יחד עם ההנחיה. אפשר גם להדביק כאן את הטקסט של הדף.</p>
       <textarea id="g_sheet" style="min-height:90px;margin-top:8px" placeholder="טקסט הדף (לא חובה)"></textarea></div>
-    <label class="f" for="g_m">סוגי שאלות</label>
+    <div class="gnav"><span class="grow"></span><button type="button" class="primary" data-gn>המשך</button></div></div></div></section><section class="wstep" data-g="1"><button type="button" class="wsh"><span class="wnum"><span class="n">2</span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="grow"><b>סגנון השאלות</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"><p class="muted small" style="margin:0 0 4px">אפשר להשאיר כמו שזה ולהמשיך.</p><label class="f" for="g_m">סוגי שאלות</label>
     <select id="g_m"><option value="number">בעיקר מספריות</option><option value="mixed">שילוב</option><option value="choice">בעיקר אמריקאיות</option><option value="text">בעיקר מילים ומושגים</option><option value="understand">בדיקת הבנה: אמריקאית, כמה נכונות, נכון / לא נכון</option></select>
     <label class="f" for="g_o">שאלות בלי תשובה מספרית (הסבר, הוכח)</label>
     <select id="g_o"><option value="convert">להפוך לאמריקאית ולנכון / לא נכון, לבדיקת הבנה</option><option value="split">לפרק לשאלות קטנות עם תשובה סופית</option><option value="skip">להשמיט</option></select>
@@ -3357,7 +3374,7 @@ function openAIGenerator(onAdd, meta, back){
     <label class="chk" style="margin:8px 0 0"><input type="checkbox" id="g_p" checked><span>מספרים שונים לכל תלמיד, כשאפשר</span></label>
     <label class="f" for="g_x">דגשים <span class="muted">(לא חובה)</span></label>
     <input id="g_x" type="text" placeholder="למשל: בלי מחשבון, רק זוויות, מוכן למבחן">
-    ${!TEACHER?.ai_enabled ? `<p class="muted tiny" style="margin:14px 0 0"><span class="chip sun">בקרוב</span> יצירה ישירות באתר וצילום דף עבודה, בלי לעבור ל-AI אחר.</p>` : ""}
+    <div class="gnav"><button type="button" class="light" data-gb>חזרה</button><span class="grow"></span><button type="button" class="primary" data-gn>המשך</button></div></div></div></section><section class="wstep" data-g="2"><button type="button" class="wsh"><span class="wnum"><span class="n">3</span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="grow"><b>שולחים ל-AI</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"><p class="muted small" style="margin:0 0 10px">לוחצים על אחד הכפתורים. ההנחיה כבר מוכנה ומועתקת, וה-AI יחזיר את השאלות.</p>${!TEACHER?.ai_enabled ? `<p class="muted tiny" style="margin:14px 0 0"><span class="chip sun">בקרוב</span> יצירה ישירות באתר וצילום דף עבודה, בלי לעבור ל-AI אחר.</p>` : ""}
     ${TEACHER?.ai_enabled ? `<div class="info" style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div class="grow small"><b>יצירה כאן באתר</b>, בלי לצאת. נשארו החודש: <b id="g_left">${TEACHER.ai_left ?? ""}</b></div><button class="primary" id="g_site">יצירת שאלות</button></div><p class="muted tiny" style="margin:10px 0 0">או עם ה-AI שלכם:</p>` : ""}
     <div class="row" style="margin-top:${TEACHER?.ai_enabled?8:16}px;flex-wrap:wrap;gap:8px">
       <a class="btn ${TEACHER?.ai_enabled?"light":"primary"} sm" id="g_cgpt" target="_blank" rel="noopener" href="https://chatgpt.com/">פתיחה ב-ChatGPT</a>
@@ -3365,23 +3382,36 @@ function openAIGenerator(onAdd, meta, back){
       <button class="light sm" id="g_gem">העתקה ל-Gemini</button>
       <button class="ghost sm" id="g_copy">העתקת ההנחיה</button>
     </div>
-    <div id="g_back" class="subappbar" hidden style="margin-top:20px;border-style:solid"><div class="grow"><b>חזרתם מה-AI?</b><div class="small muted">העתקתם את התשובה? לחיצה אחת והשאלות כאן.</div></div><button class="primary" id="g_bp" type="button">הדבקת התשובה</button></div>
+    <div class="gnav"><button type="button" class="light" data-gb>חזרה</button><span class="grow"></span><button type="button" class="primary" data-gn>יש לי תשובה, להמשך</button></div></div></div></section><section class="wstep" data-g="3"><button type="button" class="wsh"><span class="wnum"><span class="n">4</span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="grow"><b>מדביקים את התשובה</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"><div id="g_back" class="subappbar" hidden style="margin-top:20px;border-style:solid"><div class="grow"><b>חזרתם מה-AI?</b><div class="small muted">העתקתם את התשובה? לחיצה אחת והשאלות כאן.</div></div><button class="primary" id="g_bp" type="button">הדבקת התשובה</button></div>
     <label class="f" for="g_in" style="margin-top:20px">מה שה-AI החזיר</label>
     <textarea id="g_in" class="ltr" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="min-height:120px;font-size:13px" placeholder="מדביקים כאן את כל התשובה, גם אם יש בה טקסט מסביב"></textarea>
     <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px"><button class="light" id="g_read">קריאת השאלות</button><button class="ghost sm" id="g_paste" type="button">הדבקה</button><label class="ghost sm btnlike" style="cursor:pointer">העלאת קובץ<input type="file" id="g_file" accept=".txt,.json,text/plain,application/json" hidden></label><button class="ghost sm" id="g_clr" type="button">ניקוי התיבה</button></div>
     <p class="err" id="g_err" role="alert"></p>
     <div id="g_prev"></div>
     <div id="g_shbox" style="margin-top:14px;border:1px dashed var(--line-2);padding:12px 14px"><label class="chk" style="margin:0"><input type="checkbox" id="g_share"><span><b>לשתף גם במאגר המשותף</b> כדי שמורים אחרים יוכלו להשתמש בשאלות</span></label><div id="g_shf" hidden style="margin-top:10px"></div></div>
-    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="ghost" id="g_x2">סגירה</button><button class="primary" id="g_add" disabled>הוספה למשימה</button></div>`);
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="ghost" id="g_x2">סגירה</button><button class="primary" id="g_add" disabled>הוספה למשימה</button></div></div></div></section></div>`);
+  let d;
+  if(host){ host.innerHTML = `<div class="aiflow card"><div class="bd">${html}</div></div>`; d = host.firstElementChild; d.open = true;
+    d.close = () => { if(!d.open) return; d.open = false; host.innerHTML = ""; d.dispatchEvent(new Event("close")); }; math(d); setTimeout(() => d.scrollIntoView({ behavior:"smooth", block:"start" }), 60); }
+  else d = sheet(html);
   const $d = s => d.querySelector(s);
   let src = "topic", parsed = [];
+  /* the generator is a short path of steps: each finished step folds into a line, the next one opens */
+  const G = [...d.querySelectorAll(".gsub > .wstep")]; let gcur = back ? 3 : 0, greach = back ? 3 : 0;
+  const gsum = i => i===0 ? (src==="sheet" ? "המרת דף עבודה" : [$d("#g_t").value.trim(), $d("#g_g").value.trim(), `${$d("#g_n").value} שאלות`, $d("#g_l").value].filter(Boolean).join(" · ")) : i===1 ? ($d("#g_m").selectedOptions[0]?.text || "") : i===2 ? "ההנחיה נשלחה ל-AI" : "";
+  const gpaint = () => G.forEach((sec, i) => { sec.classList.toggle("open", i===gcur); sec.classList.toggle("done", i<greach && i!==gcur); sec.classList.toggle("locked", i>greach); const h = sec.querySelector(".wsh"); h.disabled = i>greach; h.setAttribute("aria-expanded", String(i===gcur)); sec.querySelector(".wsum").textContent = i!==gcur && i<greach ? gsum(i) : ""; });
+  const gto = i => { if(i > greach || i === gcur) return; gcur = i; gpaint(); setTimeout(() => G[i].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }), 430); };
+  const gnext = i => { if(i===0 && src==="topic" && !$d("#g_t").value.trim()){ $d("#g_t").focus(); return toast("כתבו על מה השאלות"); }
+    greach = Math.max(greach, i+1); G[i].classList.add("justdone"); setTimeout(() => G[i].classList.remove("justdone"), 700); gto(i+1); };
+  G.forEach((sec, i) => { sec.querySelector(".wsh").onclick = () => gto(i); sec.querySelector("[data-gn]")?.addEventListener("click", () => gnext(i)); sec.querySelector("[data-gb]")?.addEventListener("click", () => gto(i-1)); });
+  gpaint();
   d.querySelectorAll("#g_src button").forEach(b => b.onclick = () => { src = b.dataset.v; d.querySelectorAll("#g_src button").forEach(x=>x.classList.toggle("on", x===b)); $d("#g_topic").style.display = src==="topic"?"block":"none"; $d("#g_sheetbox").style.display = src==="sheet"?"block":"none"; });
   const P = () => { const sh = src==="sheet" ? $d("#g_sheet").value.trim() : ""; return aiPrompt0() + (sh ? "\n\nטקסט הדף:\n" + sh.slice(0, 6000) : ""); };
   const aiPrompt0 = () => aiPrompt({ college:!!meta?.college, source:src, topic:$d("#g_t").value.trim(), grade:$d("#g_g").value.trim(), count:Math.max(1,Math.min(30,+$d("#g_n").value||8)), subject:$d("#g_s").value, level:$d("#g_l").value, mix:$d("#g_m").value, figures:$d("#g_f").checked, params:$d("#g_p").checked, open:$d("#g_o").value, notes:$d("#g_x").value.trim() });
   // real links (not window.open): on phones the AI app opens directly and no blank tab is left behind
   const aiLinks = () => { const q = encodeURIComponent(P()); $d("#g_cgpt").href = "https://chatgpt.com/?q=" + q; $d("#g_claude").href = "https://claude.ai/new?q=" + q; };
   d.addEventListener("input", aiLinks); d.addEventListener("change", aiLinks); d.addEventListener("click", e => { if(e.target.closest("#g_src button")) setTimeout(aiLinks); }, true);
-  const aiTap = () => { aiLinks(); try{ navigator.clipboard.writeText(P()); }catch(e){} toast("ההנחיה גם הועתקה. אם היא לא מופיעה שם, הדביקו אותה"); };
+  const aiTap = () => { greach = Math.max(greach, 3); aiLinks(); try{ navigator.clipboard.writeText(P()); }catch(e){} toast("ההנחיה גם הועתקה. אם היא לא מופיעה שם, הדביקו אותה"); };
   $d("#g_cgpt").addEventListener("click", aiTap); $d("#g_claude").addEventListener("click", aiTap); aiLinks();
   $d("#g_gem").onclick = async () => { await copy(P(), "ההנחיה הועתקה. הדביקו אותה ב-Gemini"); window.open("https://gemini.google.com/app", "_blank", "noopener"); };
   $d("#g_copy").onclick = () => copy(P(), "ההנחיה הועתקה");
@@ -3392,7 +3422,7 @@ function openAIGenerator(onAdd, meta, back){
     site.disabled = false; site.textContent = "יצירת שאלות";
     if(r?.error) return $d("#g_err").textContent = r.error;
     if(r.left != null){ TEACHER.ai_left = r.left; $d("#g_left").textContent = r.left; }
-    $d("#g_in").value = r.text || ""; $d("#g_read").click();
+    greach = 3; gto(3); $d("#g_in").value = r.text || ""; $d("#g_read").click();
   };
   $d("#g_x2").onclick = () => d.close();
   const drawPrev = () => {
@@ -3410,7 +3440,7 @@ function openAIGenerator(onAdd, meta, back){
   };
   const upd = () => { const n = parsed.filter(p=>p.q && p.on!==false).length; $d("#g_add").disabled = !n; $d("#g_add").textContent = n ? `הוספת ${n} שאלות` : "הוספה למשימה"; };
   const gIn = $d("#g_in");
-  const showBack = () => { if(!d.open || gIn.value.trim() || parsed.length) return; const bx = $d("#g_back"); bx.hidden = false; bx.scrollIntoView({ behavior:"smooth", block:"center" }); };
+  const showBack = () => { if(!d.open || gIn.value.trim() || parsed.length) return; greach = 3; if(gcur !== 3) gto(3); const bx = $d("#g_back"); bx.hidden = false; bx.scrollIntoView({ behavior:"smooth", block:"center" }); };
   gIn.addEventListener("input", () => { $d("#g_back").hidden = true; });
   $d("#g_bp").onclick = () => { $d("#g_back").hidden = true; $d("#g_paste").click(); };
   const onVis = () => { if(document.visibilityState === "visible") showBack(); };
@@ -3435,15 +3465,18 @@ function openAIGenerator(onAdd, meta, back){
 function tabQuestions(){
   const el = $("#tab");
   el.innerHTML = `
-    <div class="qadd"><button class="primary" id="imp">בנייה עם AI</button><button class="light" id="add">בנייה ידנית</button><button class="light" onclick="store('hw-copy-target', A.id); go('#/teacher?tab=b')">מהמאגר</button></div>
-    <div class="qsave"><button class="ghost sm" id="shq">שיתוף במאגר</button><span class="grow"></span><span class="muted tiny" id="dirtyl"></span><button class="primary" id="save" disabled>שמירה</button></div>
+    ${Q.length ? "" : `<p class="qhow">איך בונים את השאלות?</p>`}
+    <div class="qadd ${Q.length?"":"big"}"><button class="primary" id="imp"><b>בנייה עם AI</b><small>כותבים נושא, וה-AI מכין שאלות</small></button><button class="light" id="add"><b>בנייה ידנית</b><small>שאלה אחר שאלה</small></button><button class="light" onclick="store('hw-copy-target', A.id); go('#/teacher?tab=b')"><b>מהמאגר</b><small>שאלות מוכנות של מורים</small></button></div>
+    <div id="aihost"></div>
+    <div class="qsave" ${Q.length?"":"hidden"}><button class="ghost sm" id="shq">שיתוף במאגר</button><span class="grow"></span><span class="muted tiny" id="dirtyl"></span><button class="primary" id="save" disabled>שמירה</button></div>
     <div id="qlist"></div>`;
   const setDirty = v => { dirty = v; $("#save").disabled = !v; $("#dirtyl").textContent = v ? "יש שינויים שלא נשמרו" : ""; };
   const markDirty = () => setDirty(true);
   if(dirty) setDirty(true);
   const topics = () => [...new Set(Q.map(q=>q.topic).filter(Boolean))];
   const draw = () => {
-    $("#qlist").innerHTML = (Q.length ? Q.map((q,i)=>qEditor(q,i)).join("") : `<div class="card"><div class="empty"><b>אין עדיין שאלות</b>בנו שאלה בעצמכם ב"בנייה ידנית", צרו כמה שאלות בבת אחת ב"בנייה עם AI", או העתיקו מהמאגר.</div></div>`) + `<datalist id="topics">${topics().map(t=>`<option value="${esc(t)}">`).join("")}</datalist>`;
+    $(".qadd")?.classList.toggle("big", !Q.length); if(Q.length) $(".qhow")?.remove(); const qs = $(".qsave"); if(qs) qs.hidden = !Q.length;
+    $("#qlist").innerHTML = (Q.length ? Q.map((q,i)=>qEditor(q,i)).join("") : "") + `<datalist id="topics">${topics().map(t=>`<option value="${esc(t)}">`).join("")}</datalist>`;
     Q.forEach((q,i)=>renderPv(i));
   };
   draw();
@@ -3451,7 +3484,7 @@ function tabQuestions(){
   $("#shq").onclick = () => { if(dirty) return toast("שמרו קודם את השינויים"); shareDialog(Q.filter(q=>!q._new), classMeta(ACL, CL)); };
   $("#imp").onclick = (ev, back) => { try{ localStorage.setItem("hw-ai-ctx", JSON.stringify({ aid:A.id, t:Date.now() })); }catch(_){} openAIGenerator(qs => { const have = new Set(Q.map(qKey)); const fresh = qs.filter(q => { const k = qKey(q); if(have.has(k)) return false; have.add(k); return true; }); const skip = qs.length - fresh.length;
     fresh.forEach(q => { q.assignment_id = A.id; if(!q.topic && Q.length) q.topic = Q[Q.length-1].topic; }); Q.push(...fresh); draw(); if(fresh.length) markDirty();
-    toast(fresh.length ? `נוספו ${fresh.length} שאלות${skip?`, ${skip} כבר היו במשימה ולא נוספו שוב`:""}. בדקו ולחצו שמירה` : "כל השאלות כבר נמצאות במשימה"); }, classMeta(ACL, CL), back); };
+    toast(fresh.length ? `נוספו ${fresh.length} שאלות${skip?`, ${skip} כבר היו במשימה ולא נוספו שוב`:""}. בדקו ולחצו ${$("#wnext") ? "המשך" : "שמירה"}` : "כל השאלות כבר נמצאות במשימה"); }, classMeta(ACL, CL), back, $("#aihost")); };
   let reo = null; try{ reo = sessionStorage.getItem("hw-ai-reopen"); sessionStorage.removeItem("hw-ai-reopen"); }catch(_){}
   if(reo) setTimeout(() => $("#imp")?.onclick(null, true), 200);
   $("#qlist").addEventListener("input", e => {
