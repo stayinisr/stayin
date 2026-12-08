@@ -722,6 +722,7 @@
   .gsub > .wstep:not(.done) > .wsh .wnum{display:none}
   .gsub > .wstep > .wsh .wnum{width:24px;height:24px}
   .gsub .wstep.open > .wsb > .wsbi{padding:0 12px 12px}
+  .wiz #g_back{display:none!important}
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -2136,6 +2137,11 @@ async function tabTeachers(){
     else toast("ההצעה חזרה לרשימה");
   });
 }
+/* iOS sometimes leaves fixed bars mid-screen after the keyboard closes or after returning from another app: a tiny scroll puts them back */
+(() => { const nudge = () => setTimeout(() => { const y = window.scrollY; window.scrollTo(window.scrollX, y + 1); window.scrollTo(window.scrollX, y); }, 60);
+  document.addEventListener("focusout", e => { if(e.target.matches?.("input,textarea,select")) nudge(); });
+  document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") nudge(); });
+  addEventListener("pageshow", nudge); window.visualViewport?.addEventListener("resize", nudge); })();
 /* teacher notifications: a bell in the header, Facebook style. "Seen" is kept on the account so phone and computer agree */
 let FEED = null, FEED_AT = 0;
 async function loadFeed(force){ if(!force && FEED && Date.now()-FEED_AT < 60000) return FEED; const { data, error } = await sb.rpc("hw_teacher_feed"); if(error) throw error; FEED = data || { items:[] }; FEED_AT = Date.now(); return FEED; }
@@ -2323,7 +2329,7 @@ function assignWizard(start){
   });
   /* the bar: text, progress and what back / next do right now */
   let busyNow = false;
-  const ai = () => cur === 2 && method === "ai" && window.AICTL ? window.AICTL : null;
+  const ai = () => { if(cur !== 2 || method !== "ai") return null; const h = $("#aihost"); return h && h._ctl && h.contains(h._ctl.el) ? h._ctl : null; };
   const bar = window.WIZBAR = () => {
     if(!$("#wbar")) { window.WIZBAR = null; return; }
     const c = ai();
@@ -3474,14 +3480,14 @@ function openAIGenerator(onAdd, meta, back, host){
     <div class="row" id="g_addrow" style="justify-content:flex-end;margin-top:16px"><button class="ghost" id="g_x2">סגירה</button><button class="primary" id="g_add" disabled>הוספה למשימה</button></div></div></div></section></div>`);
   let d;
   if(host){ host.innerHTML = `<div class="aiflow card"><div class="bd">${html}</div></div>`; d = host.firstElementChild; d.open = true;
-    d.close = () => { if(!d.open) return; d.open = false; host.innerHTML = ""; d.dispatchEvent(new Event("close")); }; math(d); setTimeout(() => d.scrollIntoView({ behavior:"smooth", block:"start" }), 60); }
+    d.close = () => { if(!d.open) return; d.open = false; host.innerHTML = ""; host._ctl = null; d.dispatchEvent(new Event("close")); }; math(d); setTimeout(() => d.scrollIntoView({ behavior:"smooth", block:"start" }), 60); }
   else d = sheet(html);
   const $d = s => d.querySelector(s);
   let src = "topic", parsed = [];
   /* the generator is a short path of steps: each finished step folds into a line, the next one opens */
   const G = [...d.querySelectorAll(".gsub > .wstep")]; let gcur = back ? 3 : 0, greach = back ? 3 : 0;
   const gsum = i => i===0 ? (src==="sheet" ? "המרת דף עבודה" : [$d("#g_t").value.trim(), $d("#g_g").value.trim(), `${$d("#g_n").value} שאלות`, $d("#g_l").value].filter(Boolean).join(" · ")) : i===1 ? ($d("#g_m").selectedOptions[0]?.text || "") : i===2 ? "ההנחיה נשלחה ל-AI" : "";
-  const gpaint = () => G.forEach((sec, i) => { sec.classList.toggle("open", i===gcur); sec.classList.toggle("done", i<greach && i!==gcur); sec.classList.toggle("locked", i>greach); const h = sec.querySelector(".wsh"); h.disabled = i>greach; h.setAttribute("aria-expanded", String(i===gcur)); sec.querySelector(".wsum").textContent = i!==gcur && i<greach ? gsum(i) : ""; }); host?._onchange?.();
+  const gpaint = () => G.forEach((sec, i) => { sec.classList.toggle("open", i===gcur); sec.classList.toggle("done", i<greach && i!==gcur); sec.classList.toggle("locked", i>greach); const h = sec.querySelector(".wsh"); h.disabled = i>greach; h.setAttribute("aria-expanded", String(i===gcur)); sec.querySelector(".wsum").textContent = i!==gcur && i<greach ? gsum(i) : ""; }); (host && window.WIZBAR?.());
   const gto = i => { if(i > greach || i === gcur) return; gcur = i; gpaint(); setTimeout(() => G[i].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }), 430); };
   const gnext = i => { if(i===0 && src==="topic" && !$d("#g_t").value.trim()){ $d("#g_t").focus(); return toast("כתבו על מה השאלות"); }
     greach = Math.max(greach, i+1); G[i].classList.add("justdone"); setTimeout(() => G[i].classList.remove("justdone"), 700); gto(i+1); };
@@ -3520,10 +3526,10 @@ function openAIGenerator(onAdd, meta, back, host){
     $d("#g_prev").querySelectorAll("input[data-i]").forEach(c => c.onchange = () => { parsed[+c.dataset.i].on = c.checked; upd(); });
     upd();
   };
-  const upd = () => { const n = parsed.filter(p=>p.q && p.on!==false).length; $d("#g_add").disabled = !n; $d("#g_add").textContent = n ? `הוספת ${n} שאלות` : "הוספה למשימה"; host?._onchange?.(); };
+  const upd = () => { const n = parsed.filter(p=>p.q && p.on!==false).length; $d("#g_add").disabled = !n; $d("#g_add").textContent = n ? `הוספת ${n} שאלות` : "הוספה למשימה"; (host && window.WIZBAR?.()); };
   const gIn = $d("#g_in");
   const showBack = () => { if(!d.open || gIn.value.trim() || parsed.length) return; greach = 3; if(gcur !== 3) gto(3); const bx = $d("#g_back"); bx.hidden = false; bx.scrollIntoView({ behavior:"smooth", block:"center" }); };
-  gIn.addEventListener("input", () => { $d("#g_back").hidden = true; host?._onchange?.(); });
+  gIn.addEventListener("input", () => { $d("#g_back").hidden = true; (host && window.WIZBAR?.()); });
   $d("#g_bp").onclick = () => { $d("#g_back").hidden = true; $d("#g_paste").click(); };
   const onVis = () => { if(document.visibilityState === "visible") showBack(); };
   document.addEventListener("visibilitychange", onVis); d.addEventListener("close", () => document.removeEventListener("visibilitychange", onVis));
@@ -3544,7 +3550,7 @@ function openAIGenerator(onAdd, meta, back, host){
     if($d("#g_share").checked){ const t = readTax(d, "gs"); if(t.error){ $d("#g_err").textContent = t.error; return; } qs.forEach(q => q._share = t); }
     d.close(); onAdd(qs); };
   /* inside the step-by-step builder, the page's own back / next bar drives these steps */
-  if(host) return { el:d,
+  if(host) return host._ctl = { el:d,
     title: () => ["על מה השאלות?", "סגנון השאלות", "שולחים ל-AI", "מדביקים את התשובה"][gcur],
     label: () => { if(gcur < 2) return "המשך"; if(gcur === 2) return "יש לי תשובה"; const n = parsed.filter(p=>p.q && p.on!==false).length; return n ? `הוספת ${n} שאלות` : gIn.value.trim() ? "קריאת השאלות" : "הדבקה מהלוח"; },
     back: () => { if(gcur === 0) return false; gto(gcur-1); return true; },
