@@ -652,6 +652,8 @@
   @media (prefers-reduced-motion:reduce){.atrail .wstep.enter,.astep.swap{animation:none}}
   #ncw .wstep[data-i="0"]:not(.open):not(.done) + .wstep{display:none}
   #ncw .wnav{position:static}
+  [hidden]{display:none!important}
+  .wnav,body.has-tnav .wnav{position:static!important;margin:18px -16px -16px;bottom:auto}
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
