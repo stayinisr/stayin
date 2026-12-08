@@ -594,27 +594,27 @@
   .wsum{display:block;font-size:13.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62vw}
   .wnum{position:relative;flex:none;width:32px;height:32px;display:grid;place-items:center;border:1.5px solid var(--line-2);color:var(--muted);font-weight:700;transition:background .35s,border-color .35s,color .35s}
   .wnum .ok{position:absolute;opacity:0;transform:scale(.4);transition:opacity .25s,transform .35s cubic-bezier(.3,1.6,.5,1)}
-  .wstep.open .wnum{border-color:var(--pri);background:var(--pri);color:#fff}
+  .wstep.open > .wsh .wnum{border-color:var(--pri);background:var(--pri);color:#fff}
   .wstep.done{background:var(--ok-wash,#EAF7EF);border-color:#BFE3CC}
-  .wstep.done .wnum{background:var(--ok);border-color:var(--ok);color:#fff}
-  .wstep.done .wnum .n{opacity:0}
-  .wstep.done .wnum .ok{opacity:1;transform:none}
-  .wstep.justdone .wnum{animation:wpop .55s cubic-bezier(.3,1.6,.5,1)}
+  .wstep.done > .wsh .wnum{background:var(--ok);border-color:var(--ok);color:#fff}
+  .wstep.done > .wsh .wnum .n{opacity:0}
+  .wstep.done > .wsh .wnum .ok{opacity:1;transform:none}
+  .wstep.justdone > .wsh .wnum{animation:wpop .55s cubic-bezier(.3,1.6,.5,1)}
   @keyframes wpop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
   .wstep.locked{opacity:.55}
-  .wstep.locked .wsh{cursor:default}
+  .wstep.locked > .wsh{cursor:default}
   .wedit{display:none;font-size:13.5px;font-weight:600;color:var(--pri)}
-  .wstep.done .wedit{display:inline}
+  .wstep.done > .wsh .wedit{display:inline}
   .wsb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s ease}
-  .wstep.open .wsb{grid-template-rows:1fr}
+  .wstep.open > .wsb{grid-template-rows:1fr}
   .wsbi{overflow:hidden;min-height:0}
-  .wstep.open .wsbi{padding:0 16px 16px}
+  .wstep.open > .wsb > .wsbi{padding:0 16px 16px}
   .wsbi > #tab > .card{border:0;box-shadow:none;margin:0}
   .wsbi > #tab > .card > .bd{padding:4px 0}
   .wnav{position:sticky;bottom:calc(var(--dock-h,0px) + 0px);z-index:5;display:flex;gap:10px;align-items:center;margin:16px -16px -16px;padding:12px 16px;background:var(--card);border-top:1px solid var(--line)}
   .wnav button{min-height:46px;min-width:110px}
   [data-theme=dark] .wstep.done{background:#12301F;border-color:#24563A}
-  @media (prefers-reduced-motion:reduce){.wsb,.wnum,.wnum .ok{transition:none}.wstep.justdone .wnum{animation:none}}
+  @media (prefers-reduced-motion:reduce){.wsb,.wnum,.wnum .ok{transition:none}.wstep.justdone > .wsh .wnum{animation:none}}
   body.has-tnav .wnav{bottom:calc(64px + env(safe-area-inset-bottom))}
   @media (min-width:1000px){ body.has-tnav .wnav{bottom:0} }
   /* math keys: always one row of equal keys */
@@ -665,12 +665,42 @@
   .aiflow{margin-top:14px;border-color:var(--line-2)}
   .aiflow > .bd{padding:16px}
   .gsub{margin-top:14px}
-  .gsub .wstep.open .wsbi{padding:0 14px 14px}
+  .gsub .wstep.open > .wsb > .wsbi{padding:0 14px 14px}
   .gnav{display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
   .gnav button{min-height:44px;min-width:100px}
   .wstep{scroll-margin-top:76px}
   .gsub .row:has(> #g_cgpt){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .gsub .row:has(> #g_cgpt) > *{justify-content:center;text-align:center}
+  #wiz{padding-bottom:120px}
+  .wbar{position:fixed;inset-inline:0;bottom:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line-2);box-shadow:0 -10px 24px -14px rgba(15,30,61,.25)}
+  body.has-tnav .wbar{bottom:calc(64px + env(safe-area-inset-bottom));padding-bottom:10px}
+  @media (min-width:1000px){ body.has-tnav .wbar{bottom:0} .wbar{padding-inline:max(16px, calc((100vw - 1160px)/2 + 20px))} }
+  .wbar button{min-height:46px;min-width:96px;flex:none}
+  .wbar #wf{min-width:120px}
+  .wbi{flex:1;min-width:0;text-align:center}
+  .wbt{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wbp{display:flex;gap:4px;margin-top:7px;justify-content:center}
+  .wbp i{height:4px;flex:1;max-width:40px;background:var(--line-2);transition:background .3s}
+  .wbp i.d{background:var(--ok)}.wbp i.c{background:var(--pri)}
+  .mopts{display:flex;flex-direction:column;gap:10px}
+  .mopt{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 16px;text-align:start;background:var(--card);color:var(--ink);border:1.5px solid var(--line-2);font-weight:400}
+  .mopt:hover{background:var(--soft);color:var(--ink);border-color:var(--line-2)}
+  .mopt b{display:block;font-size:16.5px}.mopt small{display:block;color:var(--muted);font-size:13.5px}
+  .mopt .mic{flex:none;width:42px;height:42px;display:grid;place-items:center;background:var(--soft);color:var(--pri)}
+  .mopt .mradio{flex:none;width:22px;height:22px;border:2px solid var(--line-2);border-radius:50%;transition:border-color .2s,box-shadow .2s}
+  .mopt.on{border-color:var(--pri);background:var(--pri-wash)}
+  .mopt.on .mic{background:var(--pri);color:#fff}
+  .mopt.on .mradio{border-color:var(--pri);box-shadow:inset 0 0 0 5px var(--pri)}
+  .qbar{margin-bottom:12px}
+  .wiz .aiflow{margin-top:0;border:0;box-shadow:none}
+  .wiz .aiflow > .bd{padding:0}
+  .wiz .aiflow .gnav,.wiz .aiflow #g_addrow{display:none!important}
+  .wiz .aiflow > .bd > h2{display:none}
+  .wsbi .qsave{display:none!important}
+  .wbt b{display:block;font-size:15px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wbt span{display:block;font-size:12px}
+  .wbar button{min-width:84px;padding-inline:14px}
+  .mopt,.mopt *{white-space:normal}
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -2239,82 +2269,109 @@ async function teacherNewAssignment(qs){
   const p = new URLSearchParams(qs||""), seq = navSeq;
   const { data:cl } = await sb.from("hw_classes").select(CL_COLS).order("created_at"); if(seq!==navSeq) return;
   CL = cl || []; Q = []; removed = []; dirty = false;
+  try{ sessionStorage.removeItem("hw-wiz-new"); sessionStorage.removeItem("hw-wiz-m-new"); }catch(e){}
   ACL = p.get("c") ? [p.get("c")] : CL.length === 1 ? [CL[0].id] : [];
   A = { _new:true, title:p.get("t")||"", description:"", mode:"homework", is_open:false, show_results:true, max_attempts:2, reroll:true, shuffle:false, weight:1, time_limit_min:null };
   assignWizard(0);
 }
 const modeDefaults = m => ({ max_attempts: m==="practice" ? null : m==="exam" ? 1 : 2, reroll: m!=="exam", time_limit_min: m==="exam" ? 45 : null });
-/* building a task as one continuous page: each finished step folds into a green summary line and the next one opens below it */
+/* building a task as one continuous page: each finished step folds into a green summary line and the next one opens below it.
+   One bar at the bottom always shows where you are, with back and next that fit the current step. */
 function assignWizard(start){
-  const STEPS = ["פרטים", "שאלות", "הגדרות", "בדיקה ופרסום"];
-  const key = "hw-wiz-" + (A.id || "new");
-  let reach = 0; try{ reach = +sessionStorage.getItem(key) || 0; }catch(e){}
-  if(!A._new){ reach = Math.max(reach, ACL.length && A.title ? 1 : 0, Q.length ? 2 : 0); }
-  let cur = start != null ? Math.min(start, reach) : Math.min(reach, 3);
-  const mName = { homework:"שיעורי בית", exam:"מבחן", practice:"תרגול חופשי" };
+  const STEPS = ["פרטים", "שיטת בנייה", "השאלות", "הגדרות", "בדיקה ופרסום"];
+  const key = "hw-wiz-" + (A.id || "new"), mkey = "hw-wiz-m-" + (A.id || "new");
+  const ss = (k, v) => { try{ if(v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); }catch(e){ return null; } };
+  let method = ss(mkey) || (Q.length ? "manual" : null);
+  let reach = +ss(key) || 0;
+  if(!A._new) reach = Math.max(reach, ACL.length && A.title ? 1 : 0, method ? 2 : 0, Q.length ? 3 : 0);
+  let cur = start != null ? Math.min(start, reach) : Math.min(reach, 4);
+  const MN = { ai:"בנייה עם AI", manual:"בנייה ידנית", bank:"שאלות מהמאגר" }, mName = { homework:"שיעורי בית", exam:"מבחן", practice:"תרגול חופשי" };
   const summary = i => i===0 ? [A.title, mName[A.mode], CL.filter(c=>ACL.includes(c.id)).map(c=>c.name).join(", ")].filter(Boolean).join(" · ")
-    : i===1 ? (Q.length ? `${Q.length} שאלות` : "") : i===2 ? [A.mode==="practice" ? "בלי הגבלת ניסיונות" : A.max_attempts ? (A.max_attempts===1 ? "הגשה אחת" : `${A.max_attempts} ניסיונות`) : "ללא הגבלה", A.time_limit_min ? `${A.time_limit_min} דקות` : "", A.show_results ? "ציון מוצג" : "ציון מוסתר"].filter(Boolean).join(" · ") : "";
+    : i===1 ? (MN[method] || "") : i===2 ? (Q.length ? `${Q.length} שאלות` : "")
+    : i===3 ? [A.mode==="practice" ? "בלי הגבלת ניסיונות" : A.max_attempts ? (A.max_attempts===1 ? "הגשה אחת" : `${A.max_attempts} ניסיונות`) : "ללא הגבלה", A.time_limit_min ? `${A.time_limit_min} דקות` : "", A.show_results ? "ציון מוצג" : "ציון מוסתר"].filter(Boolean).join(" · ") : "";
+  const CHK = `<svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   app().innerHTML = `${backBtn("כל המשימות","#/teacher?tab=a")}
     <h1 id="ttl">${A._new ? "משימה חדשה" : esc(A.title)}</h1>
     <p class="muted" style="margin:4px 0 14px">טיוטה. התלמידים יראו את המשימה רק אחרי הפרסום בשלב האחרון.</p>
-    <div class="wiz" id="wiz">${STEPS.map((t,i)=>`<section class="wstep" data-i="${i}"><button type="button" class="wsh" aria-expanded="false"><span class="wnum"><span class="n">${i+1}</span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="grow"><b>${t}</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"></div></div></section>`).join("")}</div>`;
-  const secs = $$(".wstep");
+    <div class="wiz" id="wiz">${STEPS.map((t,i)=>`<section class="wstep" data-i="${i}"><button type="button" class="wsh" aria-expanded="false"><span class="wnum"><span class="n">${i+1}</span>${CHK}</span><span class="grow"><b>${t}</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"></div></div></section>`).join("")}</div>
+    <div class="wbar" id="wbar" role="navigation" aria-label="התקדמות בבניית המשימה"><button type="button" class="light" id="wb">חזרה</button><div class="wbi"><div class="wbt" id="wbt" aria-live="polite"></div><div class="wbp">${STEPS.map(()=>"<i></i>").join("")}</div></div><button type="button" class="primary" id="wf">המשך</button></div>`;
+  const secs = $$(".wstep"), body = i => $(".wsbi", secs[i]);
   const paint = () => secs.forEach((sec, i) => {
     sec.classList.toggle("open", i===cur); sec.classList.toggle("done", i<reach && i!==cur); sec.classList.toggle("locked", i>reach);
     $(".wsh", sec).setAttribute("aria-expanded", String(i===cur)); $(".wsh", sec).disabled = i>reach;
     $(".wsum", sec).textContent = i!==cur && i<reach ? summary(i) : "";
   });
-  const body = i => $(".wsbi", secs[i]);
-  const nav = (i, nextLabel) => `<div class="wnav">${i ? `<button type="button" class="light" id="wback">חזרה</button>` : ""}<span class="grow"></span><button type="button" class="primary" id="wnext">${nextLabel||"המשך"}</button></div>`;
+  /* the bar: text, progress and what back / next do right now */
+  let busyNow = false;
+  const ai = () => cur === 2 && method === "ai" && window.AICTL ? window.AICTL : null;
+  const bar = window.WIZBAR = () => {
+    if(!$("#wbar")) { window.WIZBAR = null; return; }
+    const c = ai();
+    $("#wbt").innerHTML = `<b>${esc(c ? c.title() : STEPS[cur])}</b><span>שלב ${cur+1} מתוך ${STEPS.length}${c ? ` · ${STEPS[cur]}` : ""}</span>`;
+    $$(".wbp i").forEach((x, i) => { x.className = i < cur ? "d" : i === cur ? "c" : ""; });
+    $("#wb").style.visibility = cur === 0 ? "hidden" : "";
+    const f = $("#wf");
+    f.textContent = busyNow ? "שומר…" : c ? c.label() : cur === 4 ? "פרסום" : "המשך";
+    f.disabled = busyNow || (cur === 1 && !method);
+  };
   const render = i => {
     /* the step that folds away keeps its look while it animates, but gives up its ids so the new step owns them */
     secs.forEach((sec, j) => { if(j === i) return; $$("[id]", body(j)).forEach(e => e.removeAttribute("id")); setTimeout(() => { if(j !== cur) body(j).innerHTML = ""; }, 420); });
+    if(i !== 2 && window.AICTL) window.AICTL = null;
     const b = body(i);
-    if(i === 0){ b.innerHTML = `<div id="tab"></div>` + nav(0); tabSettings("details"); }
-    if(i === 1){ b.innerHTML = `<div id="tab"></div>` + nav(1); tabQuestions(); }
-    if(i === 2){ b.innerHTML = `<p class="muted small" style="margin:0 0 8px">ההגדרות כבר מותאמות לסוג המשימה. אפשר פשוט להמשיך.</p><div id="tab"></div>` + nav(2); tabSettings("settings"); }
-    if(i === 3){ b.innerHTML = `<div class="card"><div class="bd" id="wpub"></div></div><h3 style="margin:18px 0 8px">כך התלמידים יראו את המשימה</h3><div id="tab"></div>` + nav(3, A.mode==="practice" ? "פרסום" : "פרסום"); drawPublish(); tabPreview(); }
-    const back = $("#wback", b); if(back) back.onclick = () => go_(i-1);
-    $("#wnext", b).onclick = () => next(i);
+    if(i === 0){ b.innerHTML = `<div id="tab"></div>`; tabSettings("details"); }
+    if(i === 1){
+      const IC_ = { ai:`<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>`, manual:`<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`, bank:`<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>` };
+      const opt = (m, t, d) => `<button type="button" class="mopt ${method===m?"on":""}" role="radio" aria-checked="${method===m}" data-m="${m}"><span class="mic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${IC_[m]}</svg></span><span class="grow"><b>${t}</b><small>${d}</small></span><span class="mradio" aria-hidden="true"></span></button>`;
+      b.innerHTML = `<p class="qhow">איך תרצו לבנות את השאלות?</p><div class="mopts" role="radiogroup" aria-label="שיטת בנייה">
+        ${opt("ai", "בנייה עם AI", "כותבים על מה השאלות, וה-AI מכין אותן")}${opt("manual", "בנייה ידנית", "כותבים שאלה אחר שאלה")}${opt("bank", "שאלות מהמאגר", "בוחרים שאלות מוכנות של מורים")}</div>
+        ${Q.length ? `<p class="muted small" style="margin:12px 0 0">כבר יש במשימה ${Q.length} שאלות. השיטה שתבחרו תוסיף עליהן.</p>` : ""}`;
+      $$(".mopt", b).forEach(o => o.onclick = () => { method = o.dataset.m; ss(mkey, method); $$(".mopt", b).forEach(x => { x.classList.toggle("on", x === o); x.setAttribute("aria-checked", String(x === o)); }); bar(); });
+    }
+    if(i === 2){ b.innerHTML = `<div id="tab"></div>`; tabQuestions(method || "manual"); }
+    if(i === 3){ b.innerHTML = `<p class="muted small" style="margin:0 0 8px">ההגדרות כבר מותאמות לסוג המשימה. אפשר פשוט להמשיך.</p><div id="tab"></div>`; tabSettings("settings"); }
+    if(i === 4){ b.innerHTML = `<div class="card"><div class="bd" id="wpub"></div></div><h3 style="margin:18px 0 8px">כך התלמידים יראו את המשימה</h3><div id="tab"></div>`; drawPublish(); tabPreview(); }
+    bar();
   };
-  const go_ = (i, scroll = true) => {
+  const go_ = i => {
     if(i === cur || i > reach) return;
-    if(cur === 1 && dirty && i !== 1){ toast("שמרו קודם את השינויים בשאלות, או לחצו המשך"); return; }
+    if(cur === 2 && dirty){ toast("יש שינויים בשאלות. לחצו המשך כדי לשמור אותם"); return; }
     cur = i; paint(); render(i);
-    if(scroll) setTimeout(() => secs[i].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }), 430);
+    setTimeout(() => secs[i].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }), 430);
   };
-  const advance = i => { reach = Math.max(reach, i+1); try{ sessionStorage.setItem(key, String(reach)); }catch(e){}
-    secs[i].classList.add("justdone"); setTimeout(() => secs[i].classList.remove("justdone"), 700); go_(i+1); };
-  const next = async i => {
-    const btn = $("#wnext", body(i)); btn.disabled = true; const label = btn.textContent; btn.textContent = "שומר…";
-    const done = ok => { btn.disabled = false; btn.textContent = label; return ok; };
-    if(i === 0){
-      if(!$("#s_title").value.trim()) { done(); $("#s_title").focus(); return toast("תנו שם למשימה"); }
-      if(CL.length && !$$(".s_cls:checked").length) { done(); return toast("בחרו לפחות כיתה אחת"); }
+  const advance = i => { reach = Math.max(reach, i+1); ss(key, String(reach)); secs[i].classList.add("justdone"); setTimeout(() => secs[i].classList.remove("justdone"), 700); go_(i+1); };
+  const work = async fn => { busyNow = true; bar(); try{ await fn(); } finally { busyNow = false; bar(); } };
+  const next = () => work(async () => {
+    const c = ai(); if(c){ c.next(); return; }
+    if(cur === 0){
+      if(!$("#s_title").value.trim()){ $("#s_title").focus(); return toast("תנו שם למשימה"); }
+      if(CL.length && !$$(".s_cls:checked").length) return toast("בחרו לפחות כיתה אחת");
       const mode = $("#s_mode button.on")?.dataset.m || "homework", changed = A._new || mode !== A.mode;
       if(A._new){
         const { data, error } = await sb.from("hw_assignments").insert({ title:$("#s_title").value.trim(), is_open:false, mode, show_results:true, ...modeDefaults(mode) }).select("*").single();
-        if(error){ done(); return toast(error.message); }
+        if(error) return toast(error.message);
         const keep = { desc:$("#s_desc").value, cls:$$(".s_cls:checked").map(x=>x.value) };
         A = data; ACL = [];
-        if(keep.cls.length){ const r = await sb.from("hw_assignment_classes").insert(keep.cls.map(c=>({ assignment_id:A.id, class_id:c }))); if(r.error){ done(); return toast(r.error.message); } ACL = keep.cls; }
+        if(keep.cls.length){ const r = await sb.from("hw_assignment_classes").insert(keep.cls.map(c=>({ assignment_id:A.id, class_id:c }))); if(r.error) return toast(r.error.message); ACL = keep.cls; }
         if(keep.desc){ await sb.from("hw_assignments").update({ description:keep.desc }).eq("id", A.id); A.description = keep.desc; }
         history.replaceState(null, "", "#/teacher/a/" + A.id);
-        try{ sessionStorage.setItem("hw-wiz-" + A.id, "1"); }catch(e){}
+        ss("hw-wiz-" + A.id, "1"); if(method) ss("hw-wiz-m-" + A.id, method);
       } else {
-        if(!(await $("#tab")._save(true))) return done();
+        if(!(await $("#tab")._save(true))) return;
         if(changed){ const md = modeDefaults(mode); await sb.from("hw_assignments").update(md).eq("id", A.id); Object.assign(A, md); }
       }
-      $("#ttl").textContent = A.title; done(); return advance(0);
+      $("#ttl").textContent = A.title; return advance(0);
     }
-    if(i === 1){
-      if(dirty && $("#save")){ await $("#save").onclick(); if(dirty) return done(); }
-      if(!Q.length){ done(); return toast("הוסיפו לפחות שאלה אחת"); }
-      done(); return advance(1);
+    if(cur === 1){ if(!method) return toast("בחרו איך לבנות את השאלות"); ss("hw-wiz-m-" + A.id, method); return advance(1); }
+    if(cur === 2){
+      if(dirty && $("#save")){ await $("#save").onclick(); if(dirty) return; }
+      if(!Q.length) return toast(method === "bank" ? "בחרו שאלות מהמאגר כדי להמשיך" : "הוסיפו לפחות שאלה אחת");
+      return advance(2);
     }
-    if(i === 2){ if(!(await $("#tab")._save(true))) return done(); done(); return advance(2); }
-    if(i === 3){ return publish(btn, done); }
-  };
+    if(cur === 3){ if(!(await $("#tab")._save(true))) return; return advance(3); }
+    if(cur === 4) return publish();
+  });
+  const back = () => { const c = ai(); if(c && c.back()) return; go_(cur - 1); };
   let pubDue;
   const drawPublish = () => {
     const el = $("#wpub"); if(!el) return;
@@ -2329,17 +2386,17 @@ function assignWizard(start){
       $("#wp_v", el).disabled = !n; $("#wp_none", el).hidden = !!n; if(n){ $("#wp_v", el).value = toLoc(at(n)); pubDue = at(n).toISOString(); } else pubDue = null; });
     $("#wp_v", el).onchange = () => { const v = new Date($("#wp_v", el).value); pubDue = isNaN(v) ? undefined : v.toISOString(); };
   };
-  const publish = async (btn, done) => {
-    if(!Q.length){ done(); return toast("אין שאלות במשימה"); }
-    if(!ACL.length){ done(); return toast("בחרו כיתה בשלב הפרטים"); }
-    if(pubDue === undefined || (pubDue && isPast(pubDue))){ done(); return toast("בחרו מועד סיום בעתיד, או ללא מועד סיום"); }
+  const publish = async () => {
+    if(!Q.length) return toast("אין שאלות במשימה");
+    if(!ACL.length) return toast("בחרו כיתה בשלב הפרטים");
+    if(pubDue === undefined || (pubDue && isPast(pubDue))) return toast("בחרו מועד סיום בעתיד, או ללא מועד סיום");
     const { error } = await sb.from("hw_assignments").update({ is_open:true, ...(A.mode==="practice" ? {} : { due_at:pubDue }) }).eq("id", A.id);
-    if(error){ done(); return toast(error.message); }
-    try{ sessionStorage.removeItem(key); }catch(e){}
-    secs[3].classList.add("done", "justdone");
+    if(error) return toast(error.message);
+    ss(key, "0"); secs[4].classList.add("done", "justdone"); window.WIZBAR = null;
     setTimeout(() => { toast(A.opens_at && !isPast(A.opens_at) ? "מתוזמן. המשימה תיפתח לבד במועד" : "פורסם! התלמידים רואים את המשימה"); teacherAssignment(A.id + "?tab=results"); }, 650);
   };
-  secs.forEach((sec, i) => $(".wsh", sec).onclick = () => go_(i));
+  $("#wf").onclick = next; $("#wb").onclick = back;
+  secs.forEach((sec, i) => $(".wsh", sec).onclick = () => { if(!busyNow) go_(i); });
   paint(); render(cur);
 }
 function tabOverview(D){
@@ -2915,7 +2972,7 @@ async function teacherAssignment(idq){
   if(seq!==navSeq) return;
   if(error || !a){ app().innerHTML = `${backBtn("לוח ניהול","#/teacher?tab=a")}<div class="card"><div class="empty"><b>המשימה לא נמצאה</b></div></div>`; return; }
   A = a; Q = qq || []; removed = []; dirty = false; CL = cl || []; ACL = (acl||[]).map(x=>x.class_id);
-  if(aState(A) === "draft") return assignWizard(({ questions:1, preview:3, settings: ACL.length ? 2 : 0 })[new URLSearchParams(qs||"").get("tab")] ?? null);
+  if(aState(A) === "draft") return assignWizard(({ questions:2, preview:4, settings: ACL.length ? 3 : 0 })[new URLSearchParams(qs||"").get("tab")] ?? null);
   app().innerHTML = `
     ${backBtn("כל המשימות","#/teacher?tab=a")}
     <h1 id="ttl">${esc(a.title)}</h1>
@@ -3389,7 +3446,7 @@ function openAIGenerator(onAdd, meta, back, host){
     <p class="err" id="g_err" role="alert"></p>
     <div id="g_prev"></div>
     <div id="g_shbox" style="margin-top:14px;border:1px dashed var(--line-2);padding:12px 14px"><label class="chk" style="margin:0"><input type="checkbox" id="g_share"><span><b>לשתף גם במאגר המשותף</b> כדי שמורים אחרים יוכלו להשתמש בשאלות</span></label><div id="g_shf" hidden style="margin-top:10px"></div></div>
-    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="ghost" id="g_x2">סגירה</button><button class="primary" id="g_add" disabled>הוספה למשימה</button></div></div></div></section></div>`);
+    <div class="row" id="g_addrow" style="justify-content:flex-end;margin-top:16px"><button class="ghost" id="g_x2">סגירה</button><button class="primary" id="g_add" disabled>הוספה למשימה</button></div></div></div></section></div>`);
   let d;
   if(host){ host.innerHTML = `<div class="aiflow card"><div class="bd">${html}</div></div>`; d = host.firstElementChild; d.open = true;
     d.close = () => { if(!d.open) return; d.open = false; host.innerHTML = ""; d.dispatchEvent(new Event("close")); }; math(d); setTimeout(() => d.scrollIntoView({ behavior:"smooth", block:"start" }), 60); }
@@ -3399,7 +3456,7 @@ function openAIGenerator(onAdd, meta, back, host){
   /* the generator is a short path of steps: each finished step folds into a line, the next one opens */
   const G = [...d.querySelectorAll(".gsub > .wstep")]; let gcur = back ? 3 : 0, greach = back ? 3 : 0;
   const gsum = i => i===0 ? (src==="sheet" ? "המרת דף עבודה" : [$d("#g_t").value.trim(), $d("#g_g").value.trim(), `${$d("#g_n").value} שאלות`, $d("#g_l").value].filter(Boolean).join(" · ")) : i===1 ? ($d("#g_m").selectedOptions[0]?.text || "") : i===2 ? "ההנחיה נשלחה ל-AI" : "";
-  const gpaint = () => G.forEach((sec, i) => { sec.classList.toggle("open", i===gcur); sec.classList.toggle("done", i<greach && i!==gcur); sec.classList.toggle("locked", i>greach); const h = sec.querySelector(".wsh"); h.disabled = i>greach; h.setAttribute("aria-expanded", String(i===gcur)); sec.querySelector(".wsum").textContent = i!==gcur && i<greach ? gsum(i) : ""; });
+  const gpaint = () => G.forEach((sec, i) => { sec.classList.toggle("open", i===gcur); sec.classList.toggle("done", i<greach && i!==gcur); sec.classList.toggle("locked", i>greach); const h = sec.querySelector(".wsh"); h.disabled = i>greach; h.setAttribute("aria-expanded", String(i===gcur)); sec.querySelector(".wsum").textContent = i!==gcur && i<greach ? gsum(i) : ""; }); host?._onchange?.();
   const gto = i => { if(i > greach || i === gcur) return; gcur = i; gpaint(); setTimeout(() => G[i].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }), 430); };
   const gnext = i => { if(i===0 && src==="topic" && !$d("#g_t").value.trim()){ $d("#g_t").focus(); return toast("כתבו על מה השאלות"); }
     greach = Math.max(greach, i+1); G[i].classList.add("justdone"); setTimeout(() => G[i].classList.remove("justdone"), 700); gto(i+1); };
@@ -3438,10 +3495,10 @@ function openAIGenerator(onAdd, meta, back, host){
     $d("#g_prev").querySelectorAll("input[data-i]").forEach(c => c.onchange = () => { parsed[+c.dataset.i].on = c.checked; upd(); });
     upd();
   };
-  const upd = () => { const n = parsed.filter(p=>p.q && p.on!==false).length; $d("#g_add").disabled = !n; $d("#g_add").textContent = n ? `הוספת ${n} שאלות` : "הוספה למשימה"; };
+  const upd = () => { const n = parsed.filter(p=>p.q && p.on!==false).length; $d("#g_add").disabled = !n; $d("#g_add").textContent = n ? `הוספת ${n} שאלות` : "הוספה למשימה"; host?._onchange?.(); };
   const gIn = $d("#g_in");
   const showBack = () => { if(!d.open || gIn.value.trim() || parsed.length) return; greach = 3; if(gcur !== 3) gto(3); const bx = $d("#g_back"); bx.hidden = false; bx.scrollIntoView({ behavior:"smooth", block:"center" }); };
-  gIn.addEventListener("input", () => { $d("#g_back").hidden = true; });
+  gIn.addEventListener("input", () => { $d("#g_back").hidden = true; host?._onchange?.(); });
   $d("#g_bp").onclick = () => { $d("#g_back").hidden = true; $d("#g_paste").click(); };
   const onVis = () => { if(document.visibilityState === "visible") showBack(); };
   document.addEventListener("visibilitychange", onVis); d.addEventListener("close", () => document.removeEventListener("visibilitychange", onVis));
@@ -3461,32 +3518,50 @@ function openAIGenerator(onAdd, meta, back, host){
   $d("#g_add").onclick = () => { const qs = parsed.filter(p=>p.q && p.on!==false).map(p=>p.q);
     if($d("#g_share").checked){ const t = readTax(d, "gs"); if(t.error){ $d("#g_err").textContent = t.error; return; } qs.forEach(q => q._share = t); }
     d.close(); onAdd(qs); };
+  /* inside the step-by-step builder, the page's own back / next bar drives these steps */
+  if(host) return { el:d,
+    title: () => ["על מה השאלות?", "סגנון השאלות", "שולחים ל-AI", "מדביקים את התשובה"][gcur],
+    label: () => { if(gcur < 2) return "המשך"; if(gcur === 2) return "יש לי תשובה"; const n = parsed.filter(p=>p.q && p.on!==false).length; return n ? `הוספת ${n} שאלות` : gIn.value.trim() ? "קריאת השאלות" : "הדבקה מהלוח"; },
+    back: () => { if(gcur === 0) return false; gto(gcur-1); return true; },
+    next: () => { if(gcur < 3) return gnext(gcur); const n = parsed.filter(p=>p.q && p.on!==false).length; if(n) return $d("#g_add").click(); if(gIn.value.trim()) return $d("#g_read").click(); $d("#g_paste").click(); } };
 }
-function tabQuestions(){
-  const el = $("#tab");
+/* mode: undefined = the full toolbar (a published task); "ai" | "manual" | "bank" = one way of building, inside the step-by-step builder */
+function tabQuestions(mode){
+  const el = $("#tab"), toBank = "store('hw-copy-target', A.id); go('#/teacher?tab=b')";
+  const bar = !mode ? `<div class="qadd"><button class="primary" id="imp">בנייה עם AI</button><button class="light" id="add">בנייה ידנית</button><button class="light" onclick="${toBank}">מהמאגר</button></div>`
+    : mode === "ai" ? `<div class="qbar" id="qbar"><button class="light" id="imp">+ עוד שאלות עם AI</button></div>`
+    : mode === "manual" ? `<div class="qbar" id="qbar"><button class="light" id="add">+ הוספת שאלה</button></div>`
+    : `<div class="qbar" id="qbar">${Q.length ? "" : `<p class="muted" style="margin:0 0 10px">במאגר יש שאלות מוכנות של מורים, לפי נושא וכיתה. בוחרים שאלות, והן מתווספות למשימה הזאת.</p>`}<button class="${Q.length?"light":"primary"}" onclick="${toBank}">${Q.length ? "+ עוד שאלות מהמאגר" : "פתיחת המאגר"}</button></div>`;
   el.innerHTML = `
-    ${Q.length ? "" : `<p class="qhow">איך בונים את השאלות?</p>`}
-    <div class="qadd ${Q.length?"":"big"}"><button class="primary" id="imp"><b>בנייה עם AI</b><small>כותבים נושא, וה-AI מכין שאלות</small></button><button class="light" id="add"><b>בנייה ידנית</b><small>שאלה אחר שאלה</small></button><button class="light" onclick="store('hw-copy-target', A.id); go('#/teacher?tab=b')"><b>מהמאגר</b><small>שאלות מוכנות של מורים</small></button></div>
+    ${bar}
     <div id="aihost"></div>
     <div class="qsave" ${Q.length?"":"hidden"}><button class="ghost sm" id="shq">שיתוף במאגר</button><span class="grow"></span><span class="muted tiny" id="dirtyl"></span><button class="primary" id="save" disabled>שמירה</button></div>
     <div id="qlist"></div>`;
-  const setDirty = v => { dirty = v; $("#save").disabled = !v; $("#dirtyl").textContent = v ? "יש שינויים שלא נשמרו" : ""; };
+  const setDirty = v => { dirty = v; $("#save").disabled = !v; $("#dirtyl").textContent = v ? "יש שינויים שלא נשמרו" : ""; window.WIZBAR?.(); };
   const markDirty = () => setDirty(true);
   if(dirty) setDirty(true);
   const topics = () => [...new Set(Q.map(q=>q.topic).filter(Boolean))];
   const draw = () => {
-    $(".qadd")?.classList.toggle("big", !Q.length); if(Q.length) $(".qhow")?.remove(); const qs = $(".qsave"); if(qs) qs.hidden = !Q.length;
+    const qs = $(".qsave"); if(qs) qs.hidden = !Q.length;
     $("#qlist").innerHTML = (Q.length ? Q.map((q,i)=>qEditor(q,i)).join("") : "") + `<datalist id="topics">${topics().map(t=>`<option value="${esc(t)}">`).join("")}</datalist>`;
     Q.forEach((q,i)=>renderPv(i));
+    window.WIZBAR?.();
   };
   draw();
-  $("#add").onclick = () => { Q.push({ id:uuid(), assignment_id:A.id, prompt:"", kind:"number", choices:null, answer:{value:""}, points:1, figure:null, topic:Q.length?Q[Q.length-1].topic:null, hint:null, hint_penalty:0, solution:null, params:null, _new:true }); draw(); markDirty(); $$(".qedit").pop().scrollIntoView({behavior:"smooth",block:"start"}); };
-  $("#shq").onclick = () => { if(dirty) return toast("שמרו קודם את השינויים"); shareDialog(Q.filter(q=>!q._new), classMeta(ACL, CL)); };
-  $("#imp").onclick = (ev, back) => { try{ localStorage.setItem("hw-ai-ctx", JSON.stringify({ aid:A.id, t:Date.now() })); }catch(_){} openAIGenerator(qs => { const have = new Set(Q.map(qKey)); const fresh = qs.filter(q => { const k = qKey(q); if(have.has(k)) return false; have.add(k); return true; }); const skip = qs.length - fresh.length;
+  if($("#add")) $("#add").onclick = () => { Q.push({ id:uuid(), assignment_id:A.id, prompt:"", kind:"number", choices:null, answer:{value:""}, points:1, figure:null, topic:Q.length?Q[Q.length-1].topic:null, hint:null, hint_penalty:0, solution:null, params:null, _new:true }); draw(); markDirty(); $$(".qedit").pop().scrollIntoView({behavior:"smooth",block:"start"}); };
+  if($("#shq")) $("#shq").onclick = () => { if(dirty) return toast("שמרו קודם את השינויים"); shareDialog(Q.filter(q=>!q._new), classMeta(ACL, CL)); };
+  if($("#imp")) $("#imp").onclick = (ev, back) => { try{ localStorage.setItem("hw-ai-ctx", JSON.stringify({ aid:A.id, t:Date.now() })); }catch(_){}
+    const qb = $("#qbar"); if(qb) qb.hidden = true;
+    window.AICTL = openAIGenerator(qs => { const have = new Set(Q.map(qKey)); const fresh = qs.filter(q => { const k = qKey(q); if(have.has(k)) return false; have.add(k); return true; }); const skip = qs.length - fresh.length;
     fresh.forEach(q => { q.assignment_id = A.id; if(!q.topic && Q.length) q.topic = Q[Q.length-1].topic; }); Q.push(...fresh); draw(); if(fresh.length) markDirty();
-    toast(fresh.length ? `נוספו ${fresh.length} שאלות${skip?`, ${skip} כבר היו במשימה ולא נוספו שוב`:""}. בדקו ולחצו ${$("#wnext") ? "המשך" : "שמירה"}` : "כל השאלות כבר נמצאות במשימה"); }, classMeta(ACL, CL), back, $("#aihost")); };
+    toast(fresh.length ? `נוספו ${fresh.length} שאלות${skip?`, ${skip} כבר היו במשימה ולא נוספו שוב`:""}. בדקו אותן${window.WIZBAR ? "" : " ולחצו שמירה"}` : "כל השאלות כבר נמצאות במשימה"); }, classMeta(ACL, CL), back, $("#aihost"));
+    const host = $("#aihost"); host._onchange = () => window.WIZBAR?.();
+    window.AICTL?.el.addEventListener("close", () => { window.AICTL = null; const q2 = $("#qbar"); if(q2) q2.hidden = false; window.WIZBAR?.(); });
+    window.WIZBAR?.(); };
   let reo = null; try{ reo = sessionStorage.getItem("hw-ai-reopen"); sessionStorage.removeItem("hw-ai-reopen"); }catch(_){}
   if(reo) setTimeout(() => $("#imp")?.onclick(null, true), 200);
+  else if(mode === "ai" && !Q.length) $("#imp").onclick();
+  else if(mode === "manual" && !Q.length) $("#add").onclick();
   $("#qlist").addEventListener("input", e => {
     const box = e.target.closest(".qedit"); if(!box) return;
     const i = +box.dataset.i, q = Q[i], f = e.target.dataset.f, v = e.target.value; if(!f) return;
