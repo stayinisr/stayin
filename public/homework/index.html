@@ -617,6 +617,31 @@
   @media (prefers-reduced-motion:reduce){.wsb,.wnum,.wnum .ok{transition:none}.wstep.justdone .wnum{animation:none}}
   body.has-tnav .wnav{bottom:calc(64px + env(safe-area-inset-bottom))}
   @media (min-width:1000px){ body.has-tnav .wnav{bottom:0} }
+  /* math keys: always one row of equal keys */
+  .keys{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;justify-content:stretch}
+  .keys button{min-width:0;padding:8px 2px;min-height:44px}
+  /* chips are information, not buttons: soft fill, no frame */
+  .chip{border-color:transparent;background:var(--soft);padding:4px 10px}
+  .chip.ok,.chip.bad,.chip.warn,.chip.acc{border-color:transparent}
+  .chip.ink{background:#E3E7EF;border-color:transparent;color:var(--ink)}
+  [data-theme=dark] .chip.ink{background:#2A3550;border-color:transparent;color:var(--ink)}
+  /* comfortable touch targets on phones */
+  @media (max-width:700px){
+    :where(button,.btn,select){min-height:44px}
+    .sm{padding:10px 14px}
+    .back{min-height:44px;padding:8px 0}
+  }
+  .qadd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+  .qadd button{padding-inline:6px}
+  .qsave{display:flex;align-items:center;gap:10px;margin:10px 0 4px}
+  .wsbi .qadd{margin-top:0}
+  .wsbi #save{display:none}
+  #dq{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+  .hact{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;margin-top:6px}
+  .hact .hmore{padding-inline:10px;margin-inline-start:auto}
+  .mrow{width:100%;border:0;border-bottom:1px solid var(--line);background:var(--card);text-align:start;font-weight:400;color:var(--ink)}
+  .mrow:hover{background:var(--soft);color:var(--ink)}
+  #dq button[data-n="0"]{grid-column:1/-1}
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -2855,12 +2880,20 @@ function drawAssignHeader(){
     ${A.mode!=="homework"?`<span class="chip ink">${A.mode==="exam"?"מבחן":"תרגול"}${A.time_limit_min?` · ${A.time_limit_min} דק׳`:""}</span>`:""}
     ${names.map(n=>`<span class="chip">${esc(n)}</span>`).join("")}
     ${A.due_at&&!isPast(A.due_at)?`<span class="chip">${relDue(A.due_at)}</span>`:""}
-    <span class="grow"></span>
-    <button class="${A.is_open?"light":"primary"} sm" id="tog">${A.is_open?"סגירה":"פרסום"}</button>
-    ${A.is_open?`<a class="btn wa sm" href="${waShare(assignShareMsg())}" target="_blank" rel="noopener">${IC.wa}הודעה לכיתה</a>`:""}
-    <button class="light sm noprint" onclick="go('#/teacher/print/${A.id}')">הדפסה</button>
-    <button class="ghost danger sm noprint" id="hdel">מחיקה</button>`;
-  $("#hdel").onclick = deleteAssignment;
+    <div class="hact noprint">
+      ${A.is_open?`<a class="btn wa sm" href="${waShare(assignShareMsg())}" target="_blank" rel="noopener">${IC.wa}הודעה לכיתה</a>`:""}
+      <button class="${A.is_open?"light":"primary"} sm" id="tog">${A.is_open?"סגירת המשימה":"פרסום"}</button>
+      <button class="light sm hmore" id="hmore" aria-label="עוד פעולות" aria-haspopup="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+    </div>`;
+  $("#hmore").onclick = () => { const d = sheet(`<h2>עוד פעולות</h2><div class="rows" style="border:1px solid var(--line);margin-top:8px">
+      <button type="button" class="r mrow" id="m_pr"><div class="grow"><div class="t">הדפסה כדף עבודה</div><div class="sub">עם או בלי תשובות</div></div>${IC.chev}</button>
+      <button type="button" class="r mrow" id="m_dup"><div class="grow"><div class="t">שכפול המשימה</div><div class="sub">עותק טיוטה עם אותן שאלות</div></div>${IC.chev}</button>
+      <button type="button" class="r mrow" id="m_del"><div class="grow"><div class="t" style="color:var(--bad)">מחיקת המשימה</div><div class="sub">כולל כל ההגשות</div></div></button></div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="light" id="m_x">סגירה</button></div>`);
+    $("#m_x", d).onclick = () => d.close();
+    $("#m_pr", d).onclick = () => { d.close(); go('#/teacher/print/' + A.id); };
+    $("#m_dup", d).onclick = () => { d.close(); dupAssignment(); };
+    $("#m_del", d).onclick = () => { d.close(); deleteAssignment(); }; };
   $("#nocls").innerHTML = names.length ? "" : `<div class="note">המשימה לא משויכת לאף כיתה. בחרו כיתה בלשונית "הגדרות".</div>`;
   $("#tog").onclick = async () => {
     const to = !A.is_open;
@@ -3357,10 +3390,8 @@ function openAIGenerator(onAdd, meta, back){
 function tabQuestions(){
   const el = $("#tab");
   el.innerHTML = `
-    <div class="row" style="margin-top:16px">
-      <button class="light" id="add">בנייה ידנית</button><button class="primary" id="imp">בנייה עם AI</button><button class="light" onclick="store('hw-copy-target', A.id); go('#/teacher?tab=b')">מהמאגר</button><button class="ghost" id="shq">שיתוף במאגר</button>
-      <div class="grow"></div><span class="muted tiny" id="dirtyl"></span><button class="primary" id="save" disabled>שמירה</button>
-    </div>
+    <div class="qadd"><button class="primary" id="imp">בנייה עם AI</button><button class="light" id="add">בנייה ידנית</button><button class="light" onclick="store('hw-copy-target', A.id); go('#/teacher?tab=b')">מהמאגר</button></div>
+    <div class="qsave"><button class="ghost sm" id="shq">שיתוף במאגר</button><span class="grow"></span><span class="muted tiny" id="dirtyl"></span><button class="primary" id="save" disabled>שמירה</button></div>
     <div id="qlist"></div>`;
   const setDirty = v => { dirty = v; $("#save").disabled = !v; $("#dirtyl").textContent = v ? "יש שינויים שלא נשמרו" : ""; };
   const markDirty = () => setDirty(true);
@@ -3591,13 +3622,16 @@ function tabSettings(part){
     ACL = want; Object.assign(A, upd); $("#ttl").textContent = A.title; if($("#hdrrow")) drawAssignHeader(); if(!quiet) toast("ההגדרות נשמרו"); return true;
   };
   $("#s_save").onclick = () => save();
-  $("#s_dup").onclick = async () => {
+  $("#s_dup").onclick = dupAssignment;
+  $("#s_del").onclick = deleteAssignment;
+}
+async function dupAssignment(){
+  {
     const { data:n, error } = await sb.from("hw_assignments").insert({ title:A.title+" (עותק)", description:A.description, is_open:false, show_results:A.show_results, max_attempts:A.max_attempts, mode:A.mode, time_limit_min:A.time_limit_min, reroll:!!A.reroll, shuffle:A.shuffle, weight:A.weight }).select("id").single();
     if(error) return toast(error.message);
     if(Q.length){ const r = await sb.from("hw_questions").insert(Q.map((q,i)=>({ assignment_id:n.id, position:i+1, prompt:q.prompt, kind:q.kind, choices:q.choices, answer:q.answer, points:q.points, figure:q.figure||null, topic:q.topic, hint:q.hint, hint_penalty:q.hint_penalty, solution:q.solution, params:q.params }))); if(r.error) return toast(r.error.message); }
     toast("נוצר עותק. בחרו לו כיתה"); go("#/teacher/a/"+n.id+"?tab=settings");
-  };
-  $("#s_del").onclick = deleteAssignment;
+  }
 }
 async function deleteAssignment(){
   if(!(await ask(`<h2>למחוק את "${esc(A.title)}"?</h2><p class="muted">כל השאלות וכל ההגשות יימחקו. אי אפשר לבטל.</p>`, "מחיקה", "ביטול", true))) return;
