@@ -2353,9 +2353,14 @@ function assignWizard(start){
     if(i === 4){ b.innerHTML = `<div class="card"><div class="bd" id="wpub"></div></div><h3 style="margin:18px 0 8px">כך התלמידים יראו את המשימה</h3><div id="tab"></div>`; drawPublish(); tabPreview(); }
     bar();
   };
-  const go_ = i => {
+  const go_ = async i => {
     if(i === cur || i > reach) return;
-    if(cur === 2 && dirty){ toast("יש שינויים בשאלות. לחצו המשך כדי לשמור אותם"); return; }
+    /* leaving the questions: an empty question that was never filled is simply dropped, anything else is saved on the way out */
+    if(cur === 2 && dirty){
+      Q = Q.filter(q => !(q._new && !String(q.prompt||"").trim()));
+      if(Q.length && $("#save")){ busyNow = true; bar(); try{ await $("#save").onclick(); } finally { busyNow = false; } if(dirty){ bar(); return; } }
+      dirty = false;
+    }
     cur = i; paint(); render(i);
     setTimeout(() => secs[i].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }), 430);
   };
