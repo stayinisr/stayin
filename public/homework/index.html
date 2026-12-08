@@ -1782,7 +1782,9 @@ let timerInt = null;
 function showForm(body, a){
   clearInterval(timerInt);
   const dkey = "hw-draft-"+a.id+(a.reroll || a.next_new ? "-"+a.attempts : "");
-  const draft = store(dkey) || {};
+  /* answers in progress: kept on the device and in the account, the newer one wins (so a student can start on the phone and finish on a computer) */
+  const local = store(dkey), lt = +store(dkey+"-t") || 0, srv = a.draft;
+  const draft = srv?.answers && (!local || new Date(srv.at).getTime() > lt) ? srv.answers : (local || {});
   body.innerHTML = `
     <div class="card flat"><div class="bd" id="qs">
       ${a.questions.map((q,i)=>`
@@ -1811,7 +1813,12 @@ function showForm(body, a){
   };
   refresh();
   let saveT;
-  const save = () => { store(dkey, collect(body)); refresh(); clearTimeout(saveT); $("#saved").textContent = "טיוטה נשמרה"; saveT = setTimeout(()=>{ const s=$("#saved"); if(s) s.textContent=""; }, 1500); };
+  let srvT = null;
+  const push = () => { srvT = null; if(!body.isConnected) return; rpcS("hw_student_draft_save", { p_id:a.id, p_answers:collect(body) }).then(() => {}, () => {}); };
+  const save = () => { store(dkey, collect(body)); store(dkey+"-t", Date.now()); refresh(); clearTimeout(saveT); $("#saved").textContent = "טיוטה נשמרה"; saveT = setTimeout(()=>{ const s=$("#saved"); if(s) s.textContent=""; }, 1500);
+    clearTimeout(srvT); srvT = setTimeout(push, 1500); };
+  const flush = () => { if(document.visibilityState === "hidden" && srvT){ clearTimeout(srvT); push(); } if(!body.isConnected) document.removeEventListener("visibilitychange", flush); };
+  document.addEventListener("visibilitychange", flush);
   body.addEventListener("input", save); body.addEventListener("change", save);
   $$(".hint", body).forEach(b => b.onclick = async () => {
     const qel = b.closest(".q"), q = a.questions.find(x=>x.id===qel.dataset.id);
@@ -1825,7 +1832,7 @@ function showForm(body, a){
     const { ans } = refresh();
     let r; try{ r = await rpcS("hw_student_submit", { p_id:a.id, p_answers:ans }); }
     catch(e){ sending = false; $("#sub").disabled=false; $("#sub").textContent="הגשה"; $("#out").innerHTML=`<p class="err">${esc(errMsg(e))}</p>`; return; }
-    clearInterval(timerInt); store(dkey, null); HOME = null;
+    clearInterval(timerInt); clearTimeout(srvT); srvT = null; store(dkey, null); store(dkey+"-t", null); HOME = null;
     a.attempts = r.attempt; a.started_at = null; a.solution_viewed = false; a.next_new = !!a.reroll; a.qAtt = a.reroll ? a.qAtt : null;
     if(auto) toast("הזמן נגמר. התשובות נשלחו");
     showReview(body, a, { score:r.score, max:r.max, results:r.results, answers:ans, at:new Date().toISOString() }, true);
