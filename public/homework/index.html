@@ -701,6 +701,27 @@
   .wbt span{display:block;font-size:12px}
   .wbar button{min-width:84px;padding-inline:14px}
   .mopt,.mopt *{white-space:normal}
+  /* steps you have not reached yet stay out of sight; each one slides in when you get to it */
+  #wiz > .wstep.locked,.gsub > .wstep.locked{display:none}
+  #wiz > .wstep,.gsub > .wstep{animation:aenter .45s ease both}
+  /* a calmer builder: one title line, the chosen way in green, the AI steps as light lines inside step 3 */
+  .wtitle{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+  .wtitle h1{margin:0}
+  .mopt.on{border-color:var(--ok);background:var(--ok-wash,#EAF7EF)}
+  .mopt.on .mic{background:var(--ok);color:#fff}
+  .mopt.on .mradio{border-color:var(--ok);box-shadow:inset 0 0 0 5px var(--ok)}
+  [data-theme=dark] .mopt.on{background:#12301F}
+  .wiz .aiflow > .bd > p:first-of-type,.wiz .gsoon{display:none}
+  .gsub{margin-top:0;gap:8px}
+  .gsub > .wstep{border:0;background:transparent;box-shadow:none}
+  .gsub > .wstep.open{border-top:1px solid var(--line)}
+  .gsub > .wstep:first-child.open{border-top:0}
+  .gsub > .wstep.done{background:var(--ok-wash,#EAF7EF)}
+  .gsub > .wstep > .wsh{min-height:48px;padding:8px 12px}
+  .gsub > .wstep > .wsh b{font-size:15.5px}
+  .gsub > .wstep:not(.done) > .wsh .wnum{display:none}
+  .gsub > .wstep > .wsh .wnum{width:24px;height:24px}
+  .gsub .wstep.open > .wsb > .wsbi{padding:0 12px 12px}
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -2291,8 +2312,7 @@ function assignWizard(start){
     : i===3 ? [A.mode==="practice" ? "בלי הגבלת ניסיונות" : A.max_attempts ? (A.max_attempts===1 ? "הגשה אחת" : `${A.max_attempts} ניסיונות`) : "ללא הגבלה", A.time_limit_min ? `${A.time_limit_min} דקות` : "", A.show_results ? "ציון מוצג" : "ציון מוסתר"].filter(Boolean).join(" · ") : "";
   const CHK = `<svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   app().innerHTML = `${backBtn("כל המשימות","#/teacher?tab=a")}
-    <h1 id="ttl">${A._new ? "משימה חדשה" : esc(A.title)}</h1>
-    <p class="muted" style="margin:4px 0 14px">טיוטה. התלמידים יראו את המשימה רק אחרי הפרסום בשלב האחרון.</p>
+    <div class="wtitle"><h1 id="ttl">${A._new ? "משימה חדשה" : esc(A.title)}</h1><span class="chip" title="התלמידים יראו את המשימה רק אחרי הפרסום">טיוטה</span></div>
     <div class="wiz" id="wiz">${STEPS.map((t,i)=>`<section class="wstep" data-i="${i}"><button type="button" class="wsh" aria-expanded="false"><span class="wnum"><span class="n">${i+1}</span>${CHK}</span><span class="grow"><b>${t}</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"></div></div></section>`).join("")}</div>
     <div class="wbar" id="wbar" role="navigation" aria-label="התקדמות בבניית המשימה"><button type="button" class="light" id="wb">חזרה</button><div class="wbi"><div class="wbt" id="wbt" aria-live="polite"></div><div class="wbp">${STEPS.map(()=>"<i></i>").join("")}</div></div><button type="button" class="primary" id="wf">המשך</button></div>`;
   const secs = $$(".wstep"), body = i => $(".wsbi", secs[i]);
@@ -3431,7 +3451,7 @@ function openAIGenerator(onAdd, meta, back, host){
     <label class="chk" style="margin:8px 0 0"><input type="checkbox" id="g_p" checked><span>מספרים שונים לכל תלמיד, כשאפשר</span></label>
     <label class="f" for="g_x">דגשים <span class="muted">(לא חובה)</span></label>
     <input id="g_x" type="text" placeholder="למשל: בלי מחשבון, רק זוויות, מוכן למבחן">
-    <div class="gnav"><button type="button" class="light" data-gb>חזרה</button><span class="grow"></span><button type="button" class="primary" data-gn>המשך</button></div></div></div></section><section class="wstep" data-g="2"><button type="button" class="wsh"><span class="wnum"><span class="n">3</span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="grow"><b>שולחים ל-AI</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"><p class="muted small" style="margin:0 0 10px">לוחצים על אחד הכפתורים. ההנחיה כבר מוכנה ומועתקת, וה-AI יחזיר את השאלות.</p>${!TEACHER?.ai_enabled ? `<p class="muted tiny" style="margin:14px 0 0"><span class="chip sun">בקרוב</span> יצירה ישירות באתר וצילום דף עבודה, בלי לעבור ל-AI אחר.</p>` : ""}
+    <div class="gnav"><button type="button" class="light" data-gb>חזרה</button><span class="grow"></span><button type="button" class="primary" data-gn>המשך</button></div></div></div></section><section class="wstep" data-g="2"><button type="button" class="wsh"><span class="wnum"><span class="n">3</span><svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="grow"><b>שולחים ל-AI</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"><p class="muted small" style="margin:0 0 10px">לוחצים על אחד הכפתורים. ההנחיה כבר מוכנה ומועתקת, וה-AI יחזיר את השאלות.</p>${!TEACHER?.ai_enabled ? `<p class="muted tiny gsoon" style="margin:14px 0 0"><span class="chip sun">בקרוב</span> יצירה ישירות באתר וצילום דף עבודה, בלי לעבור ל-AI אחר.</p>` : ""}
     ${TEACHER?.ai_enabled ? `<div class="info" style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div class="grow small"><b>יצירה כאן באתר</b>, בלי לצאת. נשארו החודש: <b id="g_left">${TEACHER.ai_left ?? ""}</b></div><button class="primary" id="g_site">יצירת שאלות</button></div><p class="muted tiny" style="margin:10px 0 0">או עם ה-AI שלכם:</p>` : ""}
     <div class="row" style="margin-top:${TEACHER?.ai_enabled?8:16}px;flex-wrap:wrap;gap:8px">
       <a class="btn ${TEACHER?.ai_enabled?"light":"primary"} sm" id="g_cgpt" target="_blank" rel="noopener" href="https://chatgpt.com/">פתיחה ב-ChatGPT</a>
