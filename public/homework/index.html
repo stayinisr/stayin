@@ -723,6 +723,8 @@
   .gsub > .wstep > .wsh .wnum{width:24px;height:24px}
   .gsub .wstep.open > .wsb > .wsbi{padding:0 12px 12px}
   .wiz #g_back{display:none!important}
+  .svst{display:inline-block;margin-inline-start:8px;font-size:12.5px;font-weight:600;color:var(--muted)}
+  .svst.ok{color:var(--ok)}.svst.warn{color:var(--warn,#B7791F)}
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -1523,7 +1525,7 @@ async function studentHome(){
     let end, off = false, sub;
     if(a.attempts){
       end = a.last && a.last.score != null ? gbadge(pct(a.last.score,a.last.max)) : `<span class="chip">הוגש</span>`;
-      sub = `הוגש ב-${dm(a.last.at)}${a.last.note?", יש הערה מהמורה":""}${canDo(a)?", אפשר לשפר":""}`;
+      sub = `הוגש ב-${dm(a.last.at)}${a.attempts>1?`, הגבוה מבין ${a.attempts} ניסיונות`:""}${a.last.note?", יש הערה מהמורה":""}${canDo(a)?", אפשר לשפר":""}`;
     } else { end = `<span class="chip bad">לא הוגש</span>`; off = true; sub = (a.due_at ? `המועד היה ${dm(a.due_at)}` : "המשימה נסגרה") + (a.missed ? ", נחשב 0 בממוצע" : ""); }
     return `<div class="r ${off?"off":""}" data-id="${a.id}" data-off="${off}">${dateTile(a.due_at, off)}
       <div class="grow"><div class="t">${esc(a.title)}</div><div class="sub">${sub}</div></div><div class="end">${end}${off?"":IC.chev}</div></div>`;
@@ -1630,7 +1632,7 @@ async function studentProgress(){
     <div class="card"><div class="hd"><h2>כל הציונים</h2><span class="muted small">${d.assignments.filter(a=>a.attempts).length} הגשות</span></div>
       <div class="rows">${d.assignments.filter(a=>a.attempts).sort((x,y)=>new Date(y.last.at)-new Date(x.last.at)).map(a=>{ const has = a.last && a.last.score != null, p = has ? pct(a.last.score,a.last.max) : null;
         return `<div class="r" data-href="#/s/${a.id}"><div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div>
-          <div class="sub">הוגש ${fmtDate(a.last.at)}${a.attempts>1?` · ${a.attempts} ניסיונות`:""}${a.mode!=="practice"&&+a.weight!==1?` · משקל ${+a.weight}`:""}${a.last.note?` · <b>יש הערה מהמורה</b>`:""}</div></div>
+          <div class="sub">הוגש ${fmtDate(a.last.at)}${a.attempts>1?` · הגבוה מבין ${a.attempts} ניסיונות`:""}${a.mode!=="practice"&&+a.weight!==1?` · משקל ${+a.weight}`:""}${a.last.note?` · <b>יש הערה מהמורה</b>`:""}</div></div>
           <div class="end">${has ? gbadge(p) : `<span class="chip">ממתין לציון</span>`}${IC.chev}</div></div>`; }).join("") || `<div class="empty"><b>עוד אין הגשות</b>הציונים יופיעו כאן אחרי ההגשה הראשונה.</div>`}</div></div>
     <div class="card"><div class="hd"><h2>לפי נושאים</h2><span class="muted small">החלשים למעלה</span></div><div class="bd">
       ${topics.length ? `<div class="bars">${topics.map(t=>{ const p = pct(t.ok,t.total); return `<div class="b"><span class="name">${esc(t.topic)}</span><div class="meter ${band(p)}"><i style="width:${p}%"></i></div><span class="v">${p}%</span></div>`; }).join("")}</div>
@@ -1721,10 +1723,11 @@ async function studentAssignment(id){
   const body = $("#body");
   if(a.last){
     showReview(body, a, a.last);
+    if(a.best != null && a.n_subs > 1){ const fb = document.createElement("div"); fb.className = "info"; fb.innerHTML = `<b>הציון שלך במשימה: ${a.best}</b><div class="small muted">הגבוה מבין ${a.n_subs} הניסיונות. למטה מוצג הניסיון האחרון.</div>`; body.prepend(fb); }
     if(canSubmit){
       const left = a.max_attempts==null ? "" : `נשארו ${Math.max(0,a.max_attempts-a.attempts)} ניסיונות. `;
       const b = document.createElement("div"); b.className = "info";
-      b.innerHTML = `<div class="row"><div class="grow">${a.mode==="practice"?"אפשר לתרגל שוב כמה שרוצים.":left+"הציון האחרון הוא שנחשב."}</div><button class="primary sm">${a.mode==="practice"?"תרגול נוסף":"ניסיון נוסף"}</button></div>`;
+      b.innerHTML = `<div class="row"><div class="grow">${a.mode==="practice"?"אפשר לתרגל שוב כמה שרוצים.":left+"נחשב הציון הגבוה מבין הניסיונות."}</div><button class="primary sm">${a.mode==="practice"?"תרגול נוסף":"ניסיון נוסף"}</button></div>`;
       b.querySelector("button").onclick = () => startForm(body, a);
       body.prepend(b);
     }
@@ -1796,7 +1799,7 @@ function showForm(body, a){
     </div></div>
     <div id="out"></div>
     <div class="dock"><div class="in">
-      <div class="grow"><div class="small"><b id="pc">0</b> מתוך ${a.questions.length} נענו <span class="muted tiny" id="saved"></span></div><div class="segbar">${a.questions.map(()=>"<i></i>").join("")}</div></div>
+      <div class="grow"><div class="small"><b id="pc">0</b> מתוך ${a.questions.length} נענו <span class="svst ${Object.keys(draft).length?"ok":""}" id="saved">${Object.keys(draft).length?"✓ נשמר":""}</span></div><div class="segbar">${a.questions.map(()=>"<i></i>").join("")}</div></div>
       ${a.time_limit_min?`<span class="timer" id="tm">--:--</span>`:""}
       <button class="primary big" id="sub">הגשה</button>
     </div></div>`;
@@ -1814,9 +1817,10 @@ function showForm(body, a){
   refresh();
   let saveT;
   let srvT = null;
-  const push = () => { srvT = null; if(!body.isConnected) return; rpcS("hw_student_draft_save", { p_id:a.id, p_answers:collect(body) }).then(() => {}, () => {}); };
-  const save = () => { store(dkey, collect(body)); store(dkey+"-t", Date.now()); refresh(); clearTimeout(saveT); $("#saved").textContent = "טיוטה נשמרה"; saveT = setTimeout(()=>{ const s=$("#saved"); if(s) s.textContent=""; }, 1500);
-    clearTimeout(srvT); srvT = setTimeout(push, 1500); };
+  /* a status that stays put: saving… / saved in the account / saved on this device only */
+  const sstat = (t, cls) => { const el = $("#saved"); if(el){ el.textContent = t; el.className = "svst " + (cls||""); } };
+  const push = () => { srvT = null; if(!body.isConnected) return; rpcS("hw_student_draft_save", { p_id:a.id, p_answers:collect(body) }).then(() => sstat("✓ נשמר בחשבון", "ok"), () => sstat("נשמר במכשיר בלבד", "warn")); };
+  const save = () => { store(dkey, collect(body)); store(dkey+"-t", Date.now()); refresh(); sstat("שומר…"); clearTimeout(srvT); srvT = setTimeout(push, 1500); };
   const flush = () => { if(document.visibilityState === "hidden" && srvT){ clearTimeout(srvT); push(); } if(!body.isConnected) document.removeEventListener("visibilitychange", flush); };
   document.addEventListener("visibilitychange", flush);
   body.addEventListener("input", save); body.addEventListener("change", save);
@@ -2253,7 +2257,9 @@ async function loadAll(){
   ]);
   const err = c.error || s.error || a.error || sub.error || q.error; if(err) throw err;
   const D = { classes:c.data, students:s.data, assignments:a.data, subs:sub.data, questions:q.data, reports:rp.data||[] };
-  D.last = {}; D.subs.forEach(x => { if(x.student_id) D.last[x.student_id+"|"+x.assignment_id] = x; });
+  /* the grade that counts is the best attempt (on a tie, the later one) */
+  D.last = {}; D.subs.forEach(x => { if(!x.student_id) return; const k = x.student_id+"|"+x.assignment_id, b = D.last[k];
+    if(!b || pct(x.manual_score ?? x.score, x.max_score) >= pct(b.manual_score ?? b.score, b.max_score)) D.last[k] = x; });
   D.eff = x => pct(x.manual_score ?? x.score, x.max_score);
   D.asgFor = cid => D.assignments.filter(a => a.hw_assignment_classes.some(x=>x.class_id===cid));
   D.studentsOf = cid => D.students.filter(s => s.class_id===cid);
@@ -3112,8 +3118,9 @@ async function tabResults(){
   Object.keys(by).forEach(k => { if(!rows.find(r=>r.key===k)) rows.push({ name:by[k][0].student_name, cls:"", key:k, subs:by[k] }); });
   const done = rows.filter(r=>r.subs.length), missing = rows.filter(r=>!r.subs.length);
   if(!rows.length){ el.innerHTML = `<div class="card"><div class="empty"><b>${ACL.length?"עוד אין תלמידים בכיתה":"המשימה לא משויכת לכיתה"}</b>${ACL.length?"כשתלמידים יגישו, התוצאות יופיעו כאן.":"בחרו כיתה בלשונית הגדרות."}</div></div>`; return; }
-  const lastOf = r => r.subs[r.subs.length-1];
   const eff = s => pct(s.manual_score ?? s.score, s.max_score);
+  /* the attempt that counts: the best one (on a tie, the later one) */
+  const lastOf = r => r.subs.reduce((b, x) => !b || eff(x) >= eff(b) ? x : b, null);
   const sc = r => r.subs.length ? eff(lastOf(r)) : -1;
   const avg = done.length ? Math.round(done.reduce((s,r)=>s+sc(r),0)/done.length) : null;
   const qstat = Q.map(q => { let ok=0,t=0; const wrong = {}; done.forEach(r=>{ const x=(lastOf(r).results||[]).find(z=>z.question_id===q.id); if(x){t++; if(x.correct) ok++; else if(x.given) { const g = q.kind==="choice"||q.kind==="multi" ? givenText(q, x.given) : String(x.given).trim(); wrong[g] = (wrong[g]||0)+1; } } });
@@ -3153,7 +3160,7 @@ async function tabResults(){
         <thead><tr><th>שם</th>${multi?"<th>כיתה</th>":""}<th class="c">ציון</th>${Q.map((q,i)=>`<th class="c">${i+1}</th>`).join("")}<th>הוגש</th><th></th></tr></thead>
         <tbody>${sorted.map(r=>{ if(!r.subs.length) return `<tr><td style="font-weight:700">${esc(r.name)}</td>${multi?`<td>${esc(r.cls)}</td>`:""}<td class="c"><span class="chip bad">לא הגיש</span></td>${Q.map(()=>`<td></td>`).join("")}<td></td><td style="white-space:nowrap">${extCell(r)}</td></tr>`;
           const s=lastOf(r);
-          return `<tr class="click" data-sub="${s.id}"><td><span style="font-weight:800">${esc(r.name)}</span>${r.subs.length>1?` <span class="muted tiny">(${r.subs.length} ניסיונות)</span>`:""}${s.teacher_note?` <span class="chip acc">הערה</span>`:""}</td>${multi?`<td>${esc(r.cls)}</td>`:""}<td class="c">${gbadge(eff(s))}${s.manual_score!=null?'<div class="tiny muted">ידני</div>':""}</td>
+          return `<tr class="click" data-sub="${s.id}"><td><span style="font-weight:800">${esc(r.name)}</span>${r.subs.length>1?` <span class="muted tiny">(הגבוה מבין ${r.subs.length} ניסיונות)</span>`:""}${s.teacher_note?` <span class="chip acc">הערה</span>`:""}</td>${multi?`<td>${esc(r.cls)}</td>`:""}<td class="c">${gbadge(eff(s))}${s.manual_score!=null?'<div class="tiny muted">ידני</div>':""}</td>
           ${Q.map(q=>{ const x=(s.results||[]).find(z=>z.question_id===q.id); return `<td class="c" title="${esc(x?.given??"")}">${!x?"–":x.correct?'<span class="yes">✓</span>':'<span class="no">✗</span>'}</td>`; }).join("")}
           <td class="muted tiny">${fmtDate(s.created_at)}</td><td style="white-space:nowrap">${adjCell(r)}<button class="ghost danger sm" data-del="${esc(r.key)}">איפוס</button></td></tr>`; }).join("")}</tbody>
       </table></div>
