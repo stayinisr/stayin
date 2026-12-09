@@ -1786,7 +1786,8 @@ function showForm(body, a){
   clearInterval(timerInt);
   const dkey = "hw-draft-"+a.id+(a.reroll || a.next_new ? "-"+a.attempts : "");
   /* answers in progress: kept on the device and in the account, the newer one wins (so a student can start on the phone and finish on a computer) */
-  const local = store(dkey), lt = +store(dkey+"-t") || 0, srv = a.draft;
+  if(a.draftFor === undefined) a.draftFor = a.attempts;
+  const local = store(dkey), lt = +store(dkey+"-t") || 0, srv = a.draftFor === a.attempts ? a.draft : null;
   const draft = srv?.answers && (!local || new Date(srv.at).getTime() > lt) ? srv.answers : (local || {});
   body.innerHTML = `
     <div class="card flat"><div class="bd" id="qs">
@@ -1817,10 +1818,12 @@ function showForm(body, a){
   refresh();
   let saveT;
   let srvT = null;
+  const tipOnce = () => { if(store("hw-tip-autosave")) return; store("hw-tip-autosave", 1); toast("התשובות נשמרות לבד תוך כדי. אפשר לצאת ולהמשיך אחר כך, גם ממכשיר אחר"); };
   /* a status that stays put: saving… / saved in the account / saved on this device only */
   const sstat = (t, cls) => { const el = $("#saved"); if(el){ el.textContent = t; el.className = "svst " + (cls||""); } };
-  const push = () => { srvT = null; if(!body.isConnected) return; rpcS("hw_student_draft_save", { p_id:a.id, p_answers:collect(body) }).then(() => sstat("✓ נשמר בחשבון", "ok"), () => sstat("נשמר במכשיר בלבד", "warn")); };
-  const save = () => { store(dkey, collect(body)); store(dkey+"-t", Date.now()); refresh(); sstat("שומר…"); clearTimeout(srvT); srvT = setTimeout(push, 1500); };
+  const push = () => { srvT = null; if(!body.isConnected || sending) return; rpcS("hw_student_draft_save", { p_id:a.id, p_answers:collect(body) }).then(() => sstat("✓ נשמר בחשבון", "ok"), () => sstat("נשמר במכשיר בלבד", "warn")); };
+  const save = () => { tipOnce();
+    store(dkey, collect(body)); store(dkey+"-t", Date.now()); refresh(); sstat("שומר…"); clearTimeout(srvT); srvT = setTimeout(push, 1500); };
   const flush = () => { if(document.visibilityState === "hidden" && srvT){ clearTimeout(srvT); push(); } if(!body.isConnected) document.removeEventListener("visibilitychange", flush); };
   document.addEventListener("visibilitychange", flush);
   body.addEventListener("input", save); body.addEventListener("change", save);
@@ -1833,10 +1836,10 @@ function showForm(body, a){
   const send = async (auto) => {
     if(sending) return; sending = true;
     $("#sub").disabled = true; $("#sub").textContent = "שולח…";
-    const { ans } = refresh();
+    const { ans } = refresh(); clearTimeout(srvT); srvT = null; sending = "now";
     let r; try{ r = await rpcS("hw_student_submit", { p_id:a.id, p_answers:ans }); }
     catch(e){ sending = false; $("#sub").disabled=false; $("#sub").textContent="הגשה"; $("#out").innerHTML=`<p class="err">${esc(errMsg(e))}</p>`; return; }
-    clearInterval(timerInt); clearTimeout(srvT); srvT = null; store(dkey, null); store(dkey+"-t", null); HOME = null;
+    clearInterval(timerInt); clearTimeout(srvT); srvT = null; store(dkey, null); store(dkey+"-t", null); HOME = null; a.draft = null;
     a.attempts = r.attempt; a.started_at = null; a.solution_viewed = false; a.next_new = !!a.reroll; a.qAtt = a.reroll ? a.qAtt : null;
     if(auto) toast("הזמן נגמר. התשובות נשלחו");
     showReview(body, a, { score:r.score, max:r.max, results:r.results, answers:ans, at:new Date().toISOString() }, true);
