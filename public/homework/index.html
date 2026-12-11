@@ -1055,7 +1055,13 @@ function bindChoices(root){ root.addEventListener("change", e => {
 
 /* ================= router ================= */
 let navSeq = 0;
+let ROUTE_HASH = location.hash;
 async function route(){
+  if(window.LEAVEGUARD && location.hash !== ROUTE_HASH){
+    const back = ROUTE_HASH, ok = await window.LEAVEGUARD();
+    if(!ok){ history.replaceState(null, "", back); return; }
+  }
+  window.LEAVEGUARD = null; ROUTE_HASH = location.hash;
   navSeq++;
   const h = location.hash || "#/";
   window.scrollTo(0,0);
@@ -2358,7 +2364,7 @@ function assignWizard(start){
     $(".wsum", sec).textContent = i!==cur && i<reach ? summary(i) : "";
   });
   /* the bar: text, progress and what back / next do right now */
-  let busyNow = false;
+  let busyNow = false, unsaved = false;
   const ai = () => { if(cur !== 2 || method !== "ai") return null; const h = $("#aihost"); return h && h._ctl && h.contains(h._ctl.el) ? h._ctl : null; };
   const bar = window.WIZBAR = () => {
     if(!$("#wbar")) { window.WIZBAR = null; return; }
@@ -2375,6 +2381,7 @@ function assignWizard(start){
     secs.forEach((sec, j) => { if(j === i) return; $$("[id]", body(j)).forEach(e => e.removeAttribute("id")); setTimeout(() => { if(j !== cur) body(j).innerHTML = ""; }, 420); });
     if(i !== 2 && window.AICTL) window.AICTL = null;
     const b = body(i);
+    unsaved = false; b.oninput = b.onchange = () => { if(i === 0 || i === 3) unsaved = true; };
     if(i === 0){ b.innerHTML = `<div id="tab"></div>`; tabSettings("details"); }
     if(i === 1){
       const IC_ = { ai:`<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>`, manual:`<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`, bank:`<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>` };
@@ -2402,34 +2409,38 @@ function assignWizard(start){
   };
   const advance = i => { reach = Math.max(reach, i+1); ss(key, String(reach)); secs[i].classList.add("justdone"); setTimeout(() => secs[i].classList.remove("justdone"), 700); go_(i+1); };
   const work = async fn => { busyNow = true; bar(); try{ await fn(); } finally { busyNow = false; bar(); } };
-  const next = () => work(async () => {
-    const c = ai(); if(c){ c.next(); return; }
-    if(cur === 0){
-      if(!$("#s_title").value.trim()){ $("#s_title").focus(); return toast("תנו שם למשימה"); }
-      if(CL.length && !$$(".s_cls:checked").length) return toast("בחרו לפחות כיתה אחת");
+  /* saving the open step; true when it is safely stored */
+  const save0 = async () => {
+      if(!$("#s_title").value.trim()){ $("#s_title").focus(); toast("תנו שם למשימה"); return false; }
+      if(CL.length && !$$(".s_cls:checked").length){ toast("בחרו לפחות כיתה אחת"); return false; }
       const mode = $("#s_mode button.on")?.dataset.m || "homework", changed = A._new || mode !== A.mode;
       if(A._new){
         const { data, error } = await sb.from("hw_assignments").insert({ title:$("#s_title").value.trim(), is_open:false, mode, show_results:true, ...modeDefaults(mode) }).select("*").single();
-        if(error) return toast(error.message);
+        if(error){ toast(error.message); return false; }
         const keep = { desc:$("#s_desc").value, cls:$$(".s_cls:checked").map(x=>x.value) };
         A = data; ACL = [];
-        if(keep.cls.length){ const r = await sb.from("hw_assignment_classes").insert(keep.cls.map(c=>({ assignment_id:A.id, class_id:c }))); if(r.error) return toast(r.error.message); ACL = keep.cls; }
+        if(keep.cls.length){ const r = await sb.from("hw_assignment_classes").insert(keep.cls.map(c=>({ assignment_id:A.id, class_id:c }))); if(r.error){ toast(r.error.message); return false; } ACL = keep.cls; }
         if(keep.desc){ await sb.from("hw_assignments").update({ description:keep.desc }).eq("id", A.id); A.description = keep.desc; }
-        history.replaceState(null, "", "#/teacher/a/" + A.id);
+        history.replaceState(null, "", "#/teacher/a/" + A.id); ROUTE_HASH = location.hash;
         ss("hw-wiz-" + A.id, "1"); if(method) ss("hw-wiz-m-" + A.id, method);
       } else {
-        if(!(await $("#tab")._save(true))) return;
+        if(!(await $("#tab")._save(true))) return false;
         if(changed){ const md = modeDefaults(mode); await sb.from("hw_assignments").update(md).eq("id", A.id); Object.assign(A, md); }
       }
-      $("#ttl").textContent = A.title; return advance(0);
-    }
+      $("#ttl").textContent = A.title; unsaved = false; return true;
+  };
+  const save2 = async () => { if(dirty && $("#save")){ await $("#save").onclick(); if(dirty) return false; } return true; };
+  const save3 = async () => { if(!(await $("#tab")._save(true))) return false; unsaved = false; return true; };
+  const next = () => work(async () => {
+    const c = ai(); if(c){ c.next(); return; }
+    if(cur === 0){ if(await save0()) advance(0); return; }
     if(cur === 1){ if(!method) return toast("בחרו איך לבנות את השאלות"); ss("hw-wiz-m-" + A.id, method); return advance(1); }
     if(cur === 2){
-      if(dirty && $("#save")){ await $("#save").onclick(); if(dirty) return; }
+      if(!(await save2())) return;
       if(!Q.length) return toast(method === "bank" ? "בחרו שאלות מהמאגר כדי להמשיך" : "הוסיפו לפחות שאלה אחת");
       return advance(2);
     }
-    if(cur === 3){ if(!(await $("#tab")._save(true))) return; return advance(3); }
+    if(cur === 3){ if(await save3()) advance(3); return; }
     if(cur === 4) return publish();
   });
   const back = () => { const c = ai(); if(c && c.back()) return; go_(cur - 1); };
@@ -2453,11 +2464,25 @@ function assignWizard(start){
     if(pubDue === undefined || (pubDue && isPast(pubDue))) return toast("בחרו מועד סיום בעתיד, או ללא מועד סיום");
     const { error } = await sb.from("hw_assignments").update({ is_open:true, ...(A.mode==="practice" ? {} : { due_at:pubDue }) }).eq("id", A.id);
     if(error) return toast(error.message);
-    ss(key, "0"); secs[4].classList.add("done", "justdone"); window.WIZBAR = null;
+    ss(key, "0"); secs[4].classList.add("done", "justdone"); window.WIZBAR = null; window.LEAVEGUARD = null;
     setTimeout(() => { toast(A.opens_at && !isPast(A.opens_at) ? "מתוזמן. המשימה תיפתח לבד במועד" : "פורסם! התלמידים רואים את המשימה"); teacherAssignment(A.id + "?tab=results"); }, 650);
   };
   $("#wf").onclick = next; $("#wb").onclick = back;
-  if($("#wdel")) $("#wdel").onclick = () => { window.WIZBAR = null; deleteAssignment(); };
+  const hasUnsaved = window.WIZUNSAVED = () => (cur === 0 && (A._new ? !!$("#s_title")?.value.trim() : unsaved)) || (cur === 2 && dirty) || (cur === 3 && unsaved);
+  window.LEAVEGUARD = () => new Promise(res => {
+    if(!$("#wiz") || !hasUnsaved()) return res(true);
+    const d = sheet(`<h2>לצאת מבניית המשימה?</h2><p class="muted" style="margin:4px 0 16px">יש שינויים בשלב "${STEPS[cur]}" שעוד לא נשמרו.</p>
+      <div style="display:grid;gap:10px"><button type="button" class="primary" id="lv_save">שמירה בטיוטות ויציאה</button><button type="button" class="light" id="lv_drop" style="color:var(--bad)">יציאה בלי לשמור</button><button type="button" class="ghost" id="lv_stay">המשך בנייה</button></div>
+      <p class="tiny muted" style="margin:12px 0 0">טיוטות נמצאות בלשונית משימות, ואפשר להמשיך אותן בכל זמן.</p>`);
+    let done = false; const fin = v => { if(done) return; done = true; res(v); if(d.open) d.close(); };
+    d.addEventListener("close", () => fin(false), { once:true });
+    $("#lv_stay", d).onclick = () => fin(false);
+    $("#lv_drop", d).onclick = () => { dirty = false; fin(true); };
+    $("#lv_save", d).onclick = async () => { const b = $("#lv_save", d); b.disabled = true; b.textContent = "שומר…";
+      const ok = cur === 0 ? await save0() : cur === 2 ? await save2() : cur === 3 ? await save3() : true;
+      if(ok){ dirty = false; toast("נשמר בטיוטות"); fin(true); } else { b.disabled = false; b.textContent = "שמירה בטיוטות ויציאה"; } };
+  });
+  if($("#wdel")) $("#wdel").onclick = () => { window.WIZBAR = null; window.LEAVEGUARD = null; deleteAssignment(); };
   secs.forEach((sec, i) => $(".wsh", sec).onclick = () => { if(!busyNow) go_(i); });
   paint(); render(cur);
 }
@@ -2648,17 +2673,17 @@ function tabAssignments(D){
     const sts = a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id));
     const n = sts.filter(s=>D.last[s.id+"|"+a.id]).length, p = sts.length ? pct(n, sts.length) : 0;
     const qn = D.questions.filter(q=>q.assignment_id===a.id).length;
-    const draft = aState(a) === "draft";
+    const draft = true; /* every task can be swiped to delete; the confirmation says what will be lost */
     return `${draft?`<div class="swrap" data-did="${a.id}"><button type="button" class="swdel" tabindex="-1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>מחיקה</button>`:""}<div class="r" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}
       <div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div>
         <div class="sub">${a.hw_assignment_classes.length?esc(a.hw_assignment_classes.map(x=>cname[x.class_id]).join(", ")):'<span style="color:var(--bad)">לא משויכת לכיתה</span>'}, ${qn} שאלות</div></div>
-      <div class="end"><div class="hide-m" style="width:110px">${aState(a)==="active"||aState(a)==="ended"?`<div class="tiny muted">${n} מתוך ${sts.length} הגישו</div><div class="meter" style="margin-top:5px"><i style="width:${p}%"></i></div>`:""}</div>${status(a)}${IC.chev}</div></div>${draft?`<button type="button" class="ghost sm dtrash" data-dt="${a.id}" aria-label="מחיקת הטיוטה">מחיקה</button></div>`:""}`;
+      <div class="end"><div class="hide-m" style="width:110px">${aState(a)==="active"||aState(a)==="ended"?`<div class="tiny muted">${n} מתוך ${sts.length} הגישו</div><div class="meter" style="margin-top:5px"><i style="width:${p}%"></i></div>`:""}</div>${status(a)}${IC.chev}</div></div>${draft?`<button type="button" class="ghost sm dtrash" data-dt="${a.id}" aria-label="מחיקת המשימה">מחיקה</button></div>`:""}`;
   };
   $("#tab").innerHTML = `
     ${!D.classes.length ? `<div class="note">כדי שתלמידים יוכלו להצטרף, צרו קודם כיתה בלשונית "כיתות".</div>` : ""}
     <div class="row" style="margin-top:16px"><input id="fq" type="text" class="grow" placeholder="חיפוש משימה" style="max-width:320px"><select id="fc" style="width:auto"><option value="">כל הכיתות</option>${D.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
     <div class="card"><div class="rows" id="alist"></div></div>
-    <p class="tiny muted touch-only" id="swhint" hidden>כדי למחוק טיוטה, החליקו את השורה שלה ימינה.</p>`;
+    <p class="tiny muted touch-only" id="swhint" hidden>כדי למחוק משימה, החליקו את השורה שלה ימינה.</p>`;
   const draw = () => {
     const q = $("#fq").value.trim(), c = $("#fc").value;
     const list = D.assignments.filter(a => (!q || a.title.includes(q)) && (!c || a.hw_assignment_classes.some(x=>x.class_id===c)));
@@ -2666,9 +2691,12 @@ function tabAssignments(D){
     $$("#alist [data-href]").forEach(el => el.onclick = () => { const w = el.closest(".swrap"); if(w && w.classList.contains("open")){ w.classList.remove("open"); el.style.transform = ""; return; } go(el.dataset.href); });
     /* drafts: swipe the row to reveal "delete" (phones), or the delete button on wide screens */
     const delDraft = async id => { const a = D.assignments.find(x=>x.id===id); if(!a) return;
-      if(!(await ask(`<h2>למחוק את הטיוטה "${esc(a.title)}"?</h2><p class="muted">הטיוטה והשאלות שבה יימחקו. אי אפשר לבטל.</p>`, "מחיקה", "ביטול", true))) return;
+      const n = D.subs.filter(x=>x.assignment_id===id).length, kids = new Set(D.subs.filter(x=>x.assignment_id===id && x.student_id).map(x=>x.student_id)).size, isDraft = aState(a) === "draft";
+      const msg = n ? `<p><b style="color:var(--bad)">למשימה יש ${n} הגשות של ${kids || n} תלמידים.</b> הן יימחקו, והציונים שלהן יירדו מהממוצעים.</p><p class="muted">אם רק רוצים שתלמידים לא יגישו יותר, עדיף לסגור את המשימה בדף שלה.</p>`
+        : `<p class="muted">${isDraft ? "הטיוטה והשאלות שבה יימחקו." : "המשימה והשאלות שבה יימחקו. עוד אין הגשות."} אי אפשר לבטל.</p>`;
+      if(!(await ask(`<h2>למחוק את ${isDraft ? "הטיוטה" : "המשימה"} "${esc(a.title)}"?</h2>${msg}`, n ? `מחיקה כולל ${n} הגשות` : "מחיקה", "ביטול", true))) return;
       const { error } = await sb.from("hw_assignments").delete().eq("id", id); if(error) return toast(error.message);
-      D.assignments = D.assignments.filter(x=>x.id!==id); const w = $(`.swrap[data-did="${id}"]`); if(w){ w.classList.add("gone"); setTimeout(draw, 280); } else draw(); toast("הטיוטה נמחקה"); };
+      D.assignments = D.assignments.filter(x=>x.id!==id); D.subs = D.subs.filter(x=>x.assignment_id!==id); const w = $(`.swrap[data-did="${id}"]`); if(w){ w.classList.add("gone"); setTimeout(draw, 280); } else draw(); toast(isDraft ? "הטיוטה נמחקה" : "המשימה נמחקה"); };
     $$("#alist .swrap").forEach(w => { const r = $(".r", w), W = 96; let x0 = 0, y0 = 0, dx = 0, on = null;
       $(".swdel", w).onclick = () => delDraft(w.dataset.did);
       r.addEventListener("touchstart", e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = null; r.style.transition = "none"; }, { passive:true });
@@ -3891,6 +3919,7 @@ async function teacherPrint(id){
 }
 
 /* ================= boot ================= */
+window.addEventListener("beforeunload", e => { if(window.LEAVEGUARD && $("#wiz") && window.WIZUNSAVED?.()){ e.preventDefault(); e.returnValue = ""; } });
 window.addEventListener("hashchange", route);
 { let seenNav = -1; const appEl = $("#app");
   new MutationObserver(() => { if(seenNav === navSeq || !appEl.querySelector(".card,.hero,h1,.auth")) return; seenNav = navSeq;
