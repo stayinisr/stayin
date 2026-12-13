@@ -754,6 +754,12 @@
   .wsonly{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
   @media print{ .ansline{border-bottom:1px solid #000!important} }
   /* scratch pad for working out an answer (students) */
+  .qtools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .qtools .scrbtn{margin-top:0}
+  .qrepb{display:inline-flex;align-items:center;gap:5px;background:none;border:0;padding:8px 4px;min-height:40px;color:var(--muted);font-size:13px;font-weight:700}
+  .qrepb svg{width:16px;height:16px}
+  .qrepb:hover{color:var(--bad)}
+  .qflag{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 10px;border:1px solid color-mix(in srgb, var(--bad) 45%, transparent);background:color-mix(in srgb, var(--bad) 7%, transparent);font-size:14px}
   .scrbtn{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:8px 12px;min-height:40px;background:transparent;border:1px solid var(--line-2);color:var(--ink-2);font-weight:700;font-size:14px;position:relative}
   .scrbtn svg{width:18px;height:18px}
   .scrbtn.has{border-color:var(--pri);color:var(--pri)}
@@ -764,9 +770,17 @@
   .scrtop{display:flex;align-items:flex-start;gap:12px;padding:10px 14px;padding-top:max(10px, env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--bg)}
   .scrq{flex:1;min-width:0;font-size:15px;line-height:1.5;max-height:4.6em;overflow:auto}
   .scrq.open{max-height:40vh}
-  .scrwrap{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-  .scr canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair;
-    background-color:var(--card);background-image:linear-gradient(var(--line) 1px, transparent 1px),linear-gradient(90deg, var(--line) 1px, transparent 1px);background-size:28px 28px}
+  .scrwrap{flex:1;position:relative;overflow:hidden;overscroll-behavior:contain;background:var(--card)}
+  .scr canvas{position:absolute;inset:0;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .scr canvas.ink{cursor:crosshair}
+  .zlab{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--card);font-weight:800;font-size:13px;padding:4px 10px;pointer-events:none}
+  .zgrp{display:inline-flex}
+  .sctip{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:color-mix(in srgb, var(--ink) 88%, transparent);color:var(--card);font-size:13px;font-weight:700;line-height:1.5;text-align:center;padding:8px 14px;pointer-events:none;white-space:nowrap}
+  .scr .scrtools button[data-t].on{background:var(--soft);color:var(--ink);border:2px solid var(--ink)}
+  .scrtools .grow{flex:1 1 0;min-width:0}
+  @media (max-width:520px){ .scr .scrtools{flex-wrap:nowrap;gap:4px;padding-inline:6px} .scr .scrtools button{min-width:38px;padding:0 7px;flex:none} .scr .zgrp button{min-width:36px;padding:0 5px} .scr #sc_fit{min-width:50px} }
+  .zgrp button{min-width:44px;padding:0 10px}
+  .zgrp button + button{border-inline-start:0}
   .scrtools{display:flex;align-items:center;gap:6px;padding:8px 10px;padding-bottom:max(8px, env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
   .scrtools button{min-height:44px;min-width:44px;padding:0 12px;background:var(--card);border:1px solid var(--line-2);color:var(--ink);font-weight:700;display:inline-flex;align-items:center;gap:6px}
   .scrtools button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
@@ -1844,65 +1858,106 @@ async function startForm(body, a){
   showForm(body, a);
 }
 let timerInt = null;
+/* ---------- question reports: a student flags a problem in a question, the teacher sees it under "דורש טיפול" ---------- */
+const QREASON = { answer:"התשובה הנכונה נראית לי שגויה", unclear:"השאלה לא ברורה", figure:"בעיה בשרטוט", other:"בעיה אחרת" };
+const QREASON_T = { answer:"לדעתו/ה התשובה הנכונה שגויה", unclear:"השאלה לא ברורה", figure:"בעיה בשרטוט", other:"בעיה אחרת" };
+function reportQuestion(q, n){
+  const d = sheet(`<h2>דיווח על שאלה ${n}</h2><p class="muted small" style="margin:0 0 12px">המורה יקבל/תקבל את הדיווח ויבדוק את השאלה. זה לא משנה את הציון שלך.</p>
+    <div id="rq_r" style="display:grid;gap:8px">${Object.entries(QREASON).map(([k, l]) => `<label class="chk" style="margin:0;padding:12px 14px;border:1px solid var(--line-2)"><input type="radio" name="rq" value="${k}"><span>${l}</span></label>`).join("")}</div>
+    <label class="f" for="rq_n">מה הבעיה? <span class="muted">לא חובה</span></label><textarea id="rq_n" maxlength="400" style="min-height:80px;font-size:16px" placeholder="למשל: יצא לי 12 וזה נכון כי…"></textarea>
+    <div class="row" style="margin-top:16px;justify-content:flex-end;gap:8px"><button type="button" class="light" id="rq_x">ביטול</button><button type="button" class="primary" id="rq_go" disabled>שליחת הדיווח</button></div>`);
+  $("#rq_r", d).onchange = () => { $("#rq_go", d).disabled = false; };
+  $("#rq_x", d).onclick = () => d.close();
+  $("#rq_go", d).onclick = async () => { const r = $("input[name=rq]:checked", d)?.value; if(!r) return; const b = $("#rq_go", d); b.disabled = true; b.textContent = "שולח…";
+    try{ await rpcS("hw_student_report_question", { p_qid:q.id, p_reason:r, p_note:$("#rq_n", d).value.trim() }); d.close(); toast("הדיווח נשלח למורה. תודה!"); }
+    catch(e){ b.disabled = false; b.textContent = "שליחת הדיווח"; toast(errMsg(e)); } };
+}
+const qrepBtn = id => `<button type="button" class="qrepb" data-qrep="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><span>דיווח על השאלה</span></button>`;
+const bindQrep = (root, a) => $$("[data-qrep]", root).forEach(b => b.onclick = () => { const i = a.questions.findIndex(x => x.id === b.dataset.qrep); reportQuestion(a.questions[i], i + 1); });
 /* ---------- scratch pad: a squared page to work out the answer, kept only on this device until the task is handed in ---------- */
 const scrKey = (a, qid) => `hw-scr-${a.id}-${a.attempts}-${qid}`;
 function openScratch(key, promptHtml, onClose){
   const ov = document.createElement("div"); ov.className = "scr"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "דף טיוטה");
   ov.innerHTML = `<div class="scrtop"><div class="scrq prompt" id="sc_q" title="הקישו כדי לראות את כל השאלה">${promptHtml}</div><button type="button" class="primary sm" id="sc_done">סיום</button></div>
-    <div class="scrwrap"><canvas aria-label="משטח כתיבה"></canvas></div>
-    <div class="scrtools"><button type="button" data-t="pen" class="on">עט</button><button type="button" data-t="blue"><i style="background:#1D4ED8"></i>כחול</button><button type="button" data-t="erase">מחק</button>
-      <span class="tip" id="sc_tip">כותבים בעט או באצבע. גלילה בשתי אצבעות.</span><button type="button" id="sc_undo" aria-label="ביטול הצעד האחרון">ביטול</button><button type="button" id="sc_clr">ניקוי</button></div>`;
+    <div class="scrwrap"><canvas class="grid" aria-hidden="true"></canvas><canvas class="ink" aria-label="משטח כתיבה"></canvas><span class="zlab" id="sc_z" hidden></span>${store("hw-tip-scr2") ? "" : `<span class="sctip" id="sc_tip">כותבים בעט או באצבע<br>שתי אצבעות: הזזה והקטנה, כמו בתמונה</span>`}</div>
+    <div class="scrtools"><button type="button" data-t="pen" class="on" aria-label="עט שחור"><i style="background:var(--ink)"></i></button><button type="button" data-t="blue" aria-label="עט כחול"><i style="background:#1D4ED8"></i></button><button type="button" data-t="erase">מחק</button>
+      <span class="grow"></span><span class="zgrp"><button type="button" id="sc_zo" aria-label="הקטנה">−</button><button type="button" id="sc_fit" aria-label="להציג את כל מה שכתבתי">100%</button><button type="button" id="sc_zi" aria-label="הגדלה">+</button></span><span class="grow"></span>
+      <button type="button" id="sc_undo" aria-label="ביטול הצעד האחרון"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button type="button" id="sc_clr" aria-label="ניקוי הדף"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`;
   document.body.appendChild(ov); math(ov);
   const prevOv = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden";
-  const wrap = $(".scrwrap", ov), cv = $("canvas", ov), ctx = cv.getContext("2d"), UNIT = 1000;
+  /* an endless page: world units (1000 = the screen width at 100%), viewed through zoom z and offset ox/oy */
+  const wrap = $(".scrwrap", ov), gc = $("canvas.grid", ov), cv = $("canvas.ink", ov), gx = gc.getContext("2d"), ctx = cv.getContext("2d"), UNIT = 1000, ZMIN = 0.25, ZMAX = 3;
   let S = []; try{ S = store(key) || []; }catch(_){ S = []; }
-  let sc = 1, H = 0, tool = "pen";
-  const ink = () => getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#0F1E3D";
-  const maxY = () => S.reduce((m, st) => { for(let k = 1; k < st.p.length; k += 2) if(st.p[k] > m) m = st.p[k]; return m; }, 0);
+  let sc = 1, z = 1, ox = 0, oy = 0, W = 0, H = 0, dpr = 1, tool = "pen";
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const ink = () => css("--ink") || "#0F1E3D";
   const style = st => { ctx.globalCompositeOperation = st.e ? "destination-out" : "source-over"; ctx.strokeStyle = st.c ? "#1D4ED8" : ink(); ctx.lineWidth = st.w; ctx.lineCap = "round"; ctx.lineJoin = "round"; };
   const drawStroke = st => { style(st); const p = st.p; ctx.beginPath(); ctx.moveTo(p[0], p[1]); if(p.length === 2) ctx.lineTo(p[0] + 0.01, p[1]); for(let k = 2; k < p.length; k += 2) ctx.lineTo(p[k], p[k+1]); ctx.stroke(); };
-  const redraw = () => { ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore(); S.forEach(drawStroke); ctx.globalCompositeOperation = "source-over"; };
-  const layout = () => { const r = wrap.getBoundingClientRect(); sc = r.width / UNIT;
-    H = Math.max(r.height * 2.5, (maxY() * sc) + r.height); const dpr = Math.min(devicePixelRatio || 1, 2.5);
-    cv.style.width = r.width + "px"; cv.style.height = H + "px"; cv.width = Math.round(r.width * dpr); cv.height = Math.round(H * dpr);
-    ctx.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); redraw(); };
+  const k_ = () => sc * z;
+  const toWorld = (cx, cy) => { const r = cv.getBoundingClientRect(); return [(cx - r.left - ox) / k_(), (cy - r.top - oy) / k_()]; };
+  const drawGrid = () => { const k = k_(), G = 40; gx.setTransform(1,0,0,1,0,0); gx.clearRect(0, 0, gc.width, gc.height);
+    gx.setTransform(dpr, 0, 0, dpr, 0, 0); gx.strokeStyle = css("--line") || "#e3e8f0"; gx.lineWidth = 1; gx.beginPath();
+    let step = G * k; while(step < 12) step *= 5;
+    for(let x = ((ox % step) + step) % step; x < W; x += step){ gx.moveTo(Math.round(x) + .5, 0); gx.lineTo(Math.round(x) + .5, H); }
+    for(let y = ((oy % step) + step) % step; y < H; y += step){ gx.moveTo(0, Math.round(y) + .5); gx.lineTo(W, Math.round(y) + .5); }
+    gx.stroke(); };
+  const redraw = () => { ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0, 0, cv.width, cv.height); const k = k_();
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy); S.forEach(drawStroke); ctx.globalCompositeOperation = "source-over"; drawGrid(); };
+  let zt = null; const showZ = () => { const l = $("#sc_z", ov); l.textContent = $("#sc_fit", ov).textContent = Math.round(z * 100) + "%"; l.hidden = false; clearTimeout(zt); zt = setTimeout(() => { l.hidden = true; }, 900); };
+  const zoomAt = (nz, cx, cy) => { nz = Math.min(ZMAX, Math.max(ZMIN, nz)); const r = cv.getBoundingClientRect(), sx = cx - r.left, sy = cy - r.top;
+    const wx = (sx - ox) / k_(), wy = (sy - oy) / k_(); z = nz; ox = sx - wx * k_(); oy = sy - wy * k_(); redraw(); showZ(); };
+  const bounds = () => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; S.forEach(st => { if(st.e) return; for(let k = 0; k < st.p.length; k += 2){ const x = st.p[k], y = st.p[k+1]; if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; } }); return x0 === Infinity ? null : [x0, y0, x1, y1]; };
+  const fit = () => { const b = bounds(); if(!b){ z = 1; ox = 0; oy = 0; redraw(); return; } const pad = 40, bw = b[2] - b[0] + pad * 2, bh = b[3] - b[1] + pad * 2;
+    z = Math.min(ZMAX, Math.max(ZMIN, Math.min(W / (bw * sc), (H - 12) / (bh * sc), 1))); ox = (W - bw * k_()) / 2 - (b[0] - pad) * k_(); oy = (bh * k_() < H - 12 ? 12 : (H - bh * k_()) / 2) - (b[1] - pad) * k_(); redraw(); showZ(); };
+  const layout = () => { const r = wrap.getBoundingClientRect(); W = r.width; H = r.height; sc = W / UNIT; dpr = Math.min(devicePixelRatio || 1, 2.5);
+    for(const c of [gc, cv]){ c.style.width = W + "px"; c.style.height = H + "px"; c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } redraw(); };
   layout();
   const ro = new ResizeObserver(() => layout()); ro.observe(wrap);
   const save = () => { const t = JSON.stringify(S); if(t.length > 600000){ toast("הדף מלא. נקו חלק ממנו כדי להמשיך"); return; } try{ store(key, S.length ? S : null); }catch(_){} };
-  const tip = () => { const t = $("#sc_tip", ov); if(t && S.length) t.remove(); };
-  /* drawing: pen or one finger; two fingers scroll; once a pen is used, fingers only scroll (palm rest) */
-  const act = new Map(); let cur = null, pan = null, penSeen = false;
-  const pt = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / sc * 2) / 2, Math.round((e.clientY - r.top) / sc * 2) / 2]; };
-  const avgY = () => { const v = [...act.values()].filter(x => x.t === "touch"); return v.reduce((m, x) => m + x.y, 0) / (v.length || 1); };
+  const tip = () => { const t = $("#sc_tip", ov); if(t){ t.remove(); store("hw-tip-scr2", 1); } };
+  /* pen or one finger draws; two fingers move and zoom; once a pen is used, one finger moves the page (palm rest) */
+  const act = new Map(); let cur = null, gest = null, penSeen = false;
+  const touchPts = () => [...act.values()].filter(v => v.t === "touch");
+  const gStart = () => { const t = touchPts(); if(!t.length){ gest = null; return; } const cx = t.reduce((m, p) => m + p.x, 0) / t.length, cy = t.reduce((m, p) => m + p.y, 0) / t.length;
+    const d = t.length > 1 ? Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y) : 0; gest = { cx, cy, d, z, ox, oy }; };
   cv.addEventListener("pointerdown", e => {
     if(e.pointerType === "pen") penSeen = true;
-    act.set(e.pointerId, { y:e.clientY, t:e.pointerType }); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-    const touches = [...act.values()].filter(v => v.t === "touch").length;
-    if(e.pointerType === "touch" && (penSeen || touches >= 2)){
+    act.set(e.pointerId, { x:e.clientX, y:e.clientY, t:e.pointerType }); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    if(e.pointerType === "touch" && (penSeen || touchPts().length >= 2)){
       if(cur && cur.t === "touch"){ S.pop(); cur = null; redraw(); }
-      pan = { y:avgY() }; return; }
-    if(pan || cur) return;
+      gStart(); return; }
+    if(gest || cur) return;
     e.preventDefault();
-    const [x, y] = pt(e), st = { c: tool === "blue" ? 1 : 0, w: tool === "erase" ? 22 / sc : 2.6 / sc, p:[x, y] }; if(tool === "erase") st.e = 1;
-    st.w = Math.round(st.w * 10) / 10; S.push(st); cur = { id:e.pointerId, t:e.pointerType, st }; drawStroke(st);
+    const [x, y] = toWorld(e.clientX, e.clientY), k = k_();
+    const st = { c: tool === "blue" ? 1 : 0, w: Math.round((tool === "erase" ? 22 : 2.6) / k * 10) / 10, p:[Math.round(x * 2) / 2, Math.round(y * 2) / 2] }; if(tool === "erase") st.e = 1;
+    S.push(st); cur = { id:e.pointerId, t:e.pointerType, st }; drawStroke(st); ctx.globalCompositeOperation = "source-over";
   });
   cv.addEventListener("pointermove", e => {
-    const a0 = act.get(e.pointerId); if(a0) a0.y = e.clientY;
-    if(pan){ const y = avgY(); wrap.scrollTop -= (y - pan.y); pan.y = y; return; }
+    const a0 = act.get(e.pointerId); if(a0){ a0.x = e.clientX; a0.y = e.clientY; }
+    if(gest){ if(e.pointerType !== "touch") return; const t = touchPts(); if(!t.length) return;
+      const cx = t.reduce((m, p) => m + p.x, 0) / t.length, cy = t.reduce((m, p) => m + p.y, 0) / t.length;
+      let nz = gest.z; if(t.length > 1 && gest.d > 0) nz = Math.min(ZMAX, Math.max(ZMIN, gest.z * Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y) / gest.d));
+      const r = cv.getBoundingClientRect(), wx = (gest.cx - r.left - gest.ox) / (sc * gest.z), wy = (gest.cy - r.top - gest.oy) / (sc * gest.z);
+      z = nz; ox = cx - r.left - wx * k_(); oy = cy - r.top - wy * k_(); redraw(); if(nz !== gest.z) showZ(); return; }
     if(!cur || e.pointerId !== cur.id) return;
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; const p = cur.st.p;
     style(cur.st); ctx.beginPath(); ctx.moveTo(p[p.length-2], p[p.length-1]);
-    for(const ev of (evs.length ? evs : [e])){ const [x, y] = pt(ev); if(x === p[p.length-2] && y === p[p.length-1]) continue; p.push(x, y); ctx.lineTo(x, y); }
+    for(const ev of (evs.length ? evs : [e])){ let [x, y] = toWorld(ev.clientX, ev.clientY); x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; if(x === p[p.length-2] && y === p[p.length-1]) continue; p.push(x, y); ctx.lineTo(x, y); }
     ctx.stroke(); ctx.globalCompositeOperation = "source-over";
   });
-  const up = e => { act.delete(e.pointerId);
-    if(cur && e.pointerId === cur.id){ cur = null; save(); tip(); if(maxY() * sc > H - wrap.clientHeight * 0.6) layout(); }
-    if(pan && ![...act.values()].some(v => v.t === "touch")) pan = null; };
-  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("lostpointercapture", e => { if(act.has(e.pointerId)) up(e); });
+  const up = e => { if(!act.has(e.pointerId)) return; act.delete(e.pointerId);
+    if(cur && e.pointerId === cur.id){ cur = null; save(); tip(); }
+    if(gest) gStart(); };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("lostpointercapture", up);
+  /* computer: wheel moves the page, pinch on a trackpad (or ctrl + wheel) zooms */
+  cv.addEventListener("wheel", e => { e.preventDefault(); if(e.ctrlKey) zoomAt(z * Math.exp(-e.deltaY / 200), e.clientX, e.clientY); else { ox -= e.deltaX; oy -= e.deltaY; redraw(); } }, { passive:false });
+  const zBtn = f => { const r = cv.getBoundingClientRect(); zoomAt(z * f, r.left + W / 2, r.top + H / 2); };
+  $("#sc_zo", ov).onclick = () => zBtn(1 / 1.4); $("#sc_zi", ov).onclick = () => zBtn(1.4); $("#sc_fit", ov).onclick = fit;
   $$("[data-t]", ov).forEach(b => b.onclick = () => { tool = b.dataset.t; $$("[data-t]", ov).forEach(x => x.classList.toggle("on", x === b)); });
   $("#sc_undo", ov).onclick = () => { if(!S.length) return; S.pop(); redraw(); save(); };
-  $("#sc_clr", ov).onclick = async () => { if(!S.length) return; if(!(await ask(`<h2>לנקות את הדף?</h2><p class="muted">כל מה שכתבתם בדף הטיוטה של השאלה הזו יימחק.</p>`, "ניקוי", "ביטול", true))) return; S = []; redraw(); save(); };
+  $("#sc_clr", ov).onclick = async () => { if(!S.length) return; if(!(await ask(`<h2>לנקות את הדף?</h2><p class="muted">כל מה שכתבתם בדף הטיוטה של השאלה הזו יימחק.</p>`, "ניקוי", "ביטול", true))) return; S = []; z = 1; ox = 0; oy = 0; redraw(); save(); };
   $("#sc_q", ov).onclick = () => $("#sc_q", ov).classList.toggle("open");
+  if(S.length) fit();
   const close = () => { ro.disconnect(); save(); ov.remove(); document.documentElement.style.overflow = prevOv; removeEventListener("keydown", esc_); onClose?.(S.length > 0); };
   const esc_ = e => { if(e.key === "Escape" && !$("#dlg")?.open) close(); };
   addEventListener("keydown", esc_);
@@ -1922,7 +1977,7 @@ function showForm(body, a){
         <div class="q" data-id="${q.id}"><div class="qh"><span class="qn">${i+1}</span><div class="body">
           <div><span class="prompt">${esc(q.prompt)}</span>${q.points!=1?` <span class="pts">${q.points} נק׳</span>`:""}</div>
           ${figHtml(q.figure)}${answerInput(q, draft[q.id] ?? "", q.order)}
-          <button type="button" class="scrbtn ${store(scrKey(a, q.id)) ? "has" : ""}" data-scr="${q.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>דף טיוטה</span></button>
+          <div class="qtools"><button type="button" class="scrbtn ${store(scrKey(a, q.id)) ? "has" : ""}" data-scr="${q.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>דף טיוטה</span></button><span class="grow"></span>${qrepBtn(q.id)}</div>
           ${q.has_hint ? (q.hint ? `<div class="hintbox"><b>רמז:</b> <span class="prompt">${esc(q.hint)}</span></div>` : `<button class="ghost sm hint" style="margin-top:10px;padding-inline:0">רמז${+q.hint_penalty?` (מוריד ${q.hint_penalty} נק׳)`:""}</button>`) : ""}
         </div></div></div>`).join("")}
     </div></div>
@@ -1955,6 +2010,7 @@ function showForm(body, a){
   const flush = () => { if(document.visibilityState === "hidden" && srvT){ clearTimeout(srvT); push(); } if(!body.isConnected) document.removeEventListener("visibilitychange", flush); };
   document.addEventListener("visibilitychange", flush);
   body.addEventListener("input", save); body.addEventListener("change", save);
+  bindQrep(body, a);
   $$(".scrbtn", body).forEach(b => b.onclick = () => { const q = a.questions.find(x => x.id === b.dataset.scr), i = a.questions.indexOf(q);
     openScratch(scrKey(a, q.id), `<b>שאלה ${i+1}.</b> ${esc(q.prompt)}`, has => b.classList.toggle("has", has)); });
   $$(".hint", body).forEach(b => b.onclick = async () => {
@@ -2019,11 +2075,12 @@ function showReview(body, a, last, fresh){
         else if(x.correct === false) fb = `<div class="mark bad"><b>לא נכון.</b>${x.answer!=null?`<span>התשובה: <bdi class="ltr" style="font-weight:800">${esc(x.answer)}</bdi></span>`:""}</div>`;
         const sol = q.has_solution ? `<div class="solslot"></div>` : "";
         return `<div class="q" data-qid="${q.id}"><div class="qh"><span class="qn" style="${x.correct===true?"background:var(--ok)":x.correct===false?"background:var(--bad)":""}">${i+1}</span><div class="body"><div class="prompt">${esc(q.prompt)}</div>${figHtml(q.figure)}
-          <div class="yours">התשובה שנשלחה: <b><bdi class="${q.kind==="choice"||q.kind==="multi"?"":"ltr"}">${given===""?"לא נענתה":esc(shown)}</bdi></b>${q.unit&&given!==""&&q.kind==="number"?` <bdi class="ltr">${esc(q.unit)}</bdi>`:""}</div>${fb}${sol}</div></div></div>`; }).join("")}
+          <div class="yours">התשובה שנשלחה: <b><bdi class="${q.kind==="choice"||q.kind==="multi"?"":"ltr"}">${given===""?"לא נענתה":esc(shown)}</bdi></b>${q.unit&&given!==""&&q.kind==="number"?` <bdi class="ltr">${esc(q.unit)}</bdi>`:""}</div>${fb}${sol}<div style="text-align:end">${qrepBtn(q.id)}</div></div></div></div>`; }).join("")}
     </div></div>
     ${fresh ? `<button class="wide big light" onclick="go('#/')">חזרה למשימות</button>` : ""}`;
   math(body);
   const sb2 = body.querySelector("#solb"); if(sb2) sb2.onclick = () => openSolution(body, a);
+  bindQrep(body, a);
   if(fresh) window.scrollTo({top:0,behavior:"smooth"});
 }
 async function openSolution(body, a){
@@ -2301,6 +2358,7 @@ function feedRow(i, isNew){
     : i.k==="late" ? { c:"var(--ok)", t:`${esc(i.sn)} הגיש/ה בהארכה`, s:`"${esc(i.t)}"${i.sc!=null?`, ציון ${i.sc}`:""}`, h:`#/teacher/a/${i.id}?tab=results` }
     : i.k==="ask" ? { c:"var(--pri)", t:`${esc(i.sn)} ביקש/ה הארכה ל"${esc(i.t)}"`, s: i.reason ? `"${esc(i.reason)}"` : esc(i.cn), h:"#/teacher?tab=o" }
     : i.k==="again" ? { c:"var(--bad)", t:`${esc(i.sn)} לא הגיש/ה גם אחרי ההארכה`, s:`"${esc(i.t)}". אפשר לסגור עם 0 או להאריך שוב`, h:"#/teacher?tab=o" }
+    : i.k==="qrep" ? { c:"var(--warn,#E8A10B)", t:`${esc(i.sn)} דיווח/ה על שאלה ב"${esc(i.t)}"`, s:`${QREASON_T[i.reason]||"בעיה בשאלה"}${i.n > 1 ? `. ${i.n} דיווחים על השאלה הזו` : ""}`, h:"#/teacher?tab=o" }
     : i.k==="lock" ? { c:"var(--bad)", t:`החשבון של ${esc(i.sn)} ננעל`, s:`${esc(i.cn)}: הרבה ניסיונות שגויים לקוד הסודי`, h:`#/teacher/st/${i.sid}` }
     : { c:"var(--bad)", t:`${esc(i.sn)} דיווח שמישהו אחר נכנס לחשבון`, s:esc(i.cn), h:`#/teacher/st/${i.sid}` };
   return `<a class="bitem ${isNew?"new":""}" href="${v.h}"><span class="sq" style="background:${v.c}"></span><span class="grow"><b>${v.t}</b>${v.s?`<span class="tiny muted" style="display:block">${v.s}</span>`:""}<span class="tiny" style="display:block;color:var(--faint);margin-top:2px">${ago(i.at)}</span></span></a>`;
@@ -2379,15 +2437,16 @@ async function openSBell(){
 }
 /* shared teacher data */
 async function loadAll(){
-  const [c, s, a, sub, q, rp, ex, xr] = await Promise.all([
+  const [c, s, a, sub, q, rp, ex, xr, qr] = await Promise.all([
     sb.from("hw_classes").select(CL_COLS).order("created_at"),
     sb.from("hw_students").select("id,class_id,display_name,username,created_at,teacher_note,email,claimed_at").order("display_name"),
     sb.from("hw_assignments").select("id,title,is_open,opens_at,opened_at,reviewed_at,due_at,created_at,mode,weight,time_limit_min,show_results,folder_id,hw_assignment_classes(class_id)").order("created_at",{ascending:false}),
     sb.from("hw_submissions").select("id,assignment_id,student_id,score,max_score,manual_score,created_at").order("created_at"),
-    sb.from("hw_questions").select("id,assignment_id,topic"),
+    sb.from("hw_questions").select("id,assignment_id,topic").order("position"),
     sb.from("hw_claim_reports").select("id,student_id,note,created_at,kind").eq("resolved", false).order("created_at"),
     sb.rpc("hw_teacher_ext_all"),
-    sb.rpc("hw_teacher_ext_list")
+    sb.rpc("hw_teacher_ext_list"),
+    sb.from("hw_q_reports").select("id,question_id,assignment_id,student_id,reason,note,created_at").eq("resolved", false).order("created_at")
   ]);
   const err = c.error || s.error || a.error || sub.error || q.error; if(err) throw err;
   const D = { classes:c.data, students:s.data, assignments:a.data, subs:sub.data, questions:q.data, reports:rp.data||[] };
@@ -2397,7 +2456,7 @@ async function loadAll(){
   D.eff = x => pct(x.manual_score ?? x.score, x.max_score);
   D.asgFor = cid => D.assignments.filter(a => a.hw_assignment_classes.some(x=>x.class_id===cid));
   D.studentsOf = cid => D.students.filter(s => s.class_id===cid);
-  D.xreq = xr?.data || [];
+  D.xreq = xr?.data || []; D.qreps = qr?.data || [];
   D.ext = {}; (ex?.data||[]).forEach(e => { D.ext[e.assignment_id+"|"+e.student_id] = e.until; });
   /* a published graded task whose (personal) deadline passed with no submission counts as 0, but only for a student who was in the class before it was due */
   D.isMissed = (st, a) => { if(a.mode==="practice" || !a.due_at || (!a.is_open && !a.opened_at) || D.last[st.id+"|"+a.id]) return false;
@@ -2643,6 +2702,10 @@ function tabOverview(D){
     const live = extsOf(a).some(u=>u > Date.now()), back = a.reviewed_at && lateOf(a).some(x=>new Date(x.created_at) > new Date(a.reviewed_at));
     return (!a.reviewed_at || back) && (live || Date.now()-lastTouch(a) < 7*864e5); }).sort((x,y)=>lastTouch(y)-lastTouch(x));
   /* things that need a hand right now */
+  const qgroups = {}; (D.qreps||[]).forEach(r => (qgroups[r.question_id] = qgroups[r.question_id] || []).push(r));
+  const qrepL = Object.entries(qgroups).map(([qid, rs]) => { const a = D.assignments.find(x => x.id === rs[0].assignment_id); if(!a) return ""; const last = rs[rs.length-1], st = D.students.find(x => x.id === last.student_id);
+    const qn = D.questions.filter(x => x.assignment_id === a.id).findIndex(x => x.id === qid) + 1;
+    return `<div class="alert-row" data-qr="${qid}"><span class="sq" style="background:var(--warn,#E8A10B)"></span><div class="grow"><div style="font-weight:800">דיווח על שאלה${qn ? " " + qn : ""} ב"${esc(a.title)}"</div><div class="tiny muted">${esc(st?.display_name || "תלמיד")}${rs.length > 1 ? ` ועוד ${rs.length - 1}` : ""}: ${QREASON_T[last.reason]}${last.note ? `, "${esc(last.note.slice(0, 80))}"` : ""}</div></div>${IC.chev}</div>`; }).filter(Boolean);
   const todoL = D.reports.map(r=>{ const st = D.students.find(x=>x.id===r.student_id); if(!st) return ""; return `<div class="alert-row" data-rep="${r.id}"><span class="sq" style="background:var(--bad)"></span><div class="grow">${r.kind==="lock" ? `<div style="font-weight:800">החשבון של ${esc(st.display_name)} ננעל</div><div class="tiny muted">${esc(cname[st.class_id]||"")}: ${esc(r.note||"הרבה ניסיונות שגויים לקוד הסודי")}. התלמיד יכול לאפס דרך המייל, או שתאפסו לו בדף התלמיד.</div>` : `<div style="font-weight:800">${esc(st.display_name)} דיווח שמישהו אחר נכנס לחשבון</div><div class="tiny muted">${esc(cname[st.class_id]||"")}: נרשם עם <span class="ltr">${esc(st.email||"ללא מייל")}</span>${r.note?`, "${esc(r.note)}"`:""}</div>`}</div>${IC.chev}</div>`; }).filter(Boolean);
   active.filter(a=>aState(a)==="active" && a.due_at && new Date(a.due_at)-new Date() < 2*864e5).forEach(a => { const miss = stsOf(a).filter(s=>!D.last[s.id+"|"+a.id]); if(!miss.length) return;
     todoL.push(`<div class="alert-row" data-href="#/teacher/a/${a.id}?tab=results"><span class="sq" style="background:var(--warn,#E8A10B)"></span><div class="grow"><div style="font-weight:800">${miss.length} עוד לא הגישו את "${esc(a.title)}"</div><div class="tiny muted">נגמרת ${relDue(a.due_at).replace(/^נסגר[תה]? ?/,"")}: ${miss.slice(0,3).map(s=>esc(s.display_name)).join(", ")}${miss.length>3?" ועוד":""}</div></div>${IC.chev}</div>`); });
@@ -2676,7 +2739,7 @@ function tabOverview(D){
   const endedExtra = g => { const m = g.items.reduce((t,a)=>t+D.studentsOf(g.c.id).filter(s=>D.isMissed(s,a)).length, 0); return m ? `${m} הגשות חסרות` : "כולם הגישו"; };
   const activeExtra = g => { const due = g.items.filter(a=>a.due_at && aState(a)==="active").sort((x,y)=>new Date(x.due_at)-new Date(y.due_at))[0]; return due ? `הקרובה ${relDue(due.due_at)}` : ""; };
   $("#tab").innerHTML = `<div id="tpush"></div>
-    <div class="card key" id="todoc" ${todoL.length?"":"hidden"}><div class="hd"><h2>דורש טיפול</h2><span class="chip bad">${todoL.length||""}</span></div><div id="todol">${todoL.join("")}</div></div>
+    <div class="card key" id="todoc" ${todoL.length+qrepL.length?"":"hidden"}><div class="hd"><h2>דורש טיפול</h2><span class="chip bad">${todoL.length+qrepL.length||""}</span></div><div id="todol">${todoL.join("")}${qrepL.join("")}</div></div>
     ${ended.length?`<div class="card key endcard" id="endc"><div class="hd"><h2>הסתיימו, מחכות לסקירה</h2><span class="chip sun">${ended.length}</span></div><div id="endl">${byClass(ended, endedRow, "e", endedExtra)}</div>
       <div class="tiny muted" style="padding:10px 20px 14px">משימה יורדת מכאן כשמסמנים "סיימתי לעבור", או לבד שבוע אחרי הסיום. כל המשימות נשארות בלשונית משימות.</div></div>`:""}
     <div class="card"><div class="hd"><h2>פעילות עכשיו</h2><span class="chip">${active.length}</span></div>
@@ -2709,6 +2772,7 @@ function tabOverview(D){
   $$("[data-xno]", $("#tab")).forEach(b => b.onclick = async () => { if(!(await ask(`<h2>לדחות את הבקשה?</h2><p>הציון של ${esc(b.dataset.n)} במשימה יישאר 0, והוא/היא יקבל/תקבל עדכון.</p>`, "דחייה", "ביטול"))) return; if(await decide(b.dataset.xno, "decline")){ toast("הבקשה נדחתה"); reload(); } });
   $$("[data-xzero]", $("#tab")).forEach(b => b.onclick = async () => { if(!(await ask(`<h2>לסגור עם 0?</h2><p>המשימה של ${esc(b.dataset.n)} תיסגר והציון יישאר 0.</p>`, "סגירה עם 0", "ביטול"))) return; if(await decide(b.dataset.xzero, "zero")){ toast("נסגר עם 0"); reload(); } });
   $$("[data-nudge]", $("#tab")).forEach(b => b.onclick = () => openNudge(D, D.assignments.find(x=>x.id===b.dataset.nudge)));
+  $$("[data-qr]", $("#tab")).forEach(el => el.onclick = () => openQReports(D, el.dataset.qr, () => tabOverview(D)));
   $("#bkp").onclick = () => exportMyData(D);
   if(TEACHER?.is_admin) Promise.all([sb.rpc("hw_admin_bank", { p_status:"pending" }), sb.rpc("hw_admin_bank", { p_status:"flagged" })]).then(([p, f]) => {
     const n = (p.data?.length||0) + (f.data?.length||0), box = $("#todol"); if(!n || !box) return; $("#todoc").hidden = false;
@@ -2716,6 +2780,24 @@ function tabOverview(D){
     box.insertAdjacentHTML("beforeend", row);
     box.querySelector("[data-go]").onclick = () => document.querySelector('.tabs [data-t="t"]')?.click();
   }).catch(()=>{});
+}
+/* one reported question: what the students said, the question and its answer, then fix it or mark it handled */
+async function openQReports(D, qid, after){
+  const rs = (D.qreps||[]).filter(r => r.question_id === qid); if(!rs.length) return;
+  const a = D.assignments.find(x => x.id === rs[0].assignment_id);
+  const { data:q } = await sb.from("hw_questions").select("*").eq("id", qid).single();
+  const qn = D.questions.filter(x => x.assignment_id === a?.id).findIndex(x => x.id === qid) + 1;
+  const d = sheet(`<h2>דיווח על שאלה${qn ? " " + qn : ""}</h2><p class="muted small" style="margin:0 0 12px">"${esc(a?.title || "")}"</p>
+    <div style="display:grid;gap:8px">${rs.map(r => { const st = D.students.find(x => x.id === r.student_id); return `<div class="qflag"><div class="grow"><b>${esc(st?.display_name || "תלמיד")}</b>: ${QREASON_T[r.reason]}${r.note ? `<div style="margin-top:4px">"${esc(r.note)}"</div>` : ""}<div class="tiny muted" style="margin-top:2px">${ago(r.created_at)}</div></div></div>`; }).join("")}</div>
+    ${q ? `<div class="card flat" style="margin:14px 0 0"><div class="bd"><div class="prompt">${esc(q.prompt)}</div>${figHtml(q.figure)}${q.choices ? `<div class="small" style="margin-top:6px">${q.choices.map((c, j) => `<div>${HEB[j]}. <span class="prompt">${esc(c)}</span></div>`).join("")}</div>` : ""}<div class="small" style="margin-top:8px;color:var(--ok);font-weight:800">התשובה שמוגדרת: <bdi>${esc(answerText(q))}</bdi></div></div></div>` : `<p class="muted">השאלה נמחקה.</p>`}
+    <div style="display:grid;gap:10px;margin-top:16px">${q ? `<button type="button" class="primary" id="qr_edit">לעריכת השאלה</button>` : ""}<button type="button" class="light" id="qr_ok">סימון כטופל</button><button type="button" class="ghost" id="qr_x">סגירה</button></div>
+    <p class="tiny muted" style="margin:10px 0 0">תיקון של התשובה משפיע על הגשות מכאן והלאה. ציון של מי שכבר הגיש אפשר לעדכן ידנית בלשונית התוצאות.</p>`, true);
+  math(d);
+  const resolve = async () => { const { error } = await sb.from("hw_q_reports").update({ resolved:true }).eq("question_id", qid).eq("resolved", false); if(error){ toast(errMsg(error)); return false; }
+    D.qreps = D.qreps.filter(r => r.question_id !== qid); return true; };
+  $("#qr_x", d).onclick = () => d.close();
+  $("#qr_ok", d).onclick = async () => { if(await resolve()){ d.close(); toast("סומן כטופל"); after?.(); } };
+  if($("#qr_edit", d)) $("#qr_edit", d).onclick = async () => { if(await resolve()){ d.close(); try{ sessionStorage.setItem("hw-qfocus", qid); }catch(_){} go(`#/teacher/a/${a.id}?tab=questions`); } };
 }
 function pickUntil(name){ return new Promise(res => {
   const at = n => { const d = new Date(); d.setDate(d.getDate()+n); d.setHours(22,0,0,0); return d; };
@@ -3999,6 +4081,9 @@ function tabQuestions(mode){
     window.WIZBAR?.();
   };
   draw();
+  /* arrived from a student's report: open on that question */
+  try{ const fq = sessionStorage.getItem("hw-qfocus"); if(fq){ sessionStorage.removeItem("hw-qfocus"); const i = Q.findIndex(q => q.id === fq); const el = i >= 0 && $$(".qedit")[i];
+    if(el) setTimeout(() => { el.scrollIntoView({ behavior:"smooth", block:"start" }); el.style.outline = "3px solid var(--warn,#E8A10B)"; setTimeout(() => { el.style.outline = ""; }, 2600); }, 350); } }catch(_){}
   if($("#add")) $("#add").onclick = () => { Q.push({ id:uuid(), assignment_id:A.id, prompt:"", kind:"number", choices:null, answer:{value:""}, points:1, figure:null, topic:Q.length?Q[Q.length-1].topic:null, hint:null, hint_penalty:0, solution:null, params:null, _new:true }); draw(); markDirty(); $$(".qedit").pop().scrollIntoView({behavior:"smooth",block:"start"}); };
   if($("#shq")) $("#shq").onclick = () => { if(dirty) return toast("שמרו קודם את השינויים"); shareDialog(Q.filter(q=>!q._new), classMeta(ACL, CL)); };
   if($("#imp")) $("#imp").onclick = (ev, back) => { try{ localStorage.setItem("hw-ai-ctx", JSON.stringify({ aid:A.id, t:Date.now() })); }catch(_){}
