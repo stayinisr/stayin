@@ -2454,10 +2454,11 @@ async function teacherHome(){
   let D; try{ D = await loadAll(); }catch(e){ if(seq===navSeq) app().innerHTML = `<div class="card"><div class="bd"><p class="err">הטעינה נכשלה: ${esc(errMsg(e))}</p></div></div>`; return; }
   if(seq!==navSeq) return;
   app().innerHTML = `
-    <div class="row"><h1 class="grow">לוח ניהול</h1><button class="primary" id="new">משימה חדשה</button></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><h1 class="grow">לוח ניהול</h1><button class="light" id="newf">ייבוא מקובץ</button><button class="primary" id="new">משימה חדשה</button></div>
     <div class="tabs home" role="tablist"><button role="tab" data-t="o">סקירה</button><button role="tab" data-t="a">משימות</button><button role="tab" data-t="c">כיתות</button><button role="tab" data-t="b">מאגר שאלות</button>${TEACHER?.is_admin?`<button role="tab" data-t="t">מורים</button>`:""}</div>
     <div id="tab"></div>`;
   $("#new").onclick = () => newAssignment(D);
+  $("#newf").onclick = () => importJson("", { pick:true });
   const show = t => {
     $$(".tabs button").forEach(b=>{ b.classList.toggle("on", b.dataset.t===t); b.setAttribute("aria-selected", String(b.dataset.t===t)); });
     $$("#bnav button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
@@ -3977,8 +3978,8 @@ const jsonPrompt = () => aiPrompt({ source:"own", open:"convert", figures:true, 
 const blankQ = prompt => ({ id:uuid(), assignment_id:A?.id, prompt:String(prompt||""), kind:"number", choices:null, answer:{ value:"" }, points:1, figure:null, topic:null, hint:null, hint_penalty:0, solution:null, params:null, _new:true });
 function jsonPanel(host, o = {}){
   host.innerHTML = `<div class="jsonp">
-    <div class="jtools"><button type="button" class="light sm" id="j_cp">העתקת פרומפט ל-ChatGPT</button><label class="btn light sm" style="cursor:pointer">העלאת קובץ<input type="file" id="j_file" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="light sm" id="j_paste">הדבקה מהלוח</button></div>
-    <p class="tiny muted" style="margin:8px 0 0">הפרומפט מסביר ל-ChatGPT את הפורמט של האתר. מדביקים אותו שם, וכותבים בסופו מה צריך. אפשר גם להדביק JSON שכבר יש לכם, בכל מבנה.</p>
+    <div class="jtools"><label class="btn primary sm" style="cursor:pointer">העלאת קובץ<input type="file" id="j_file" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="light sm" id="j_paste">הדבקה מהלוח</button><button type="button" class="ghost sm" id="j_cp">העתקת פרומפט ל-ChatGPT</button></div>
+    <p class="tiny muted" style="margin:8px 0 0">כל קובץ JSON מ-ChatGPT מתאים, בכל מבנה. אין צורך לבחור כמות, סוג או רמה.</p>
     <textarea id="j_in" dir="auto" placeholder="מדביקים כאן את התשובה של ChatGPT, כולל הטקסט שמסביב. השאלות, הכמות והסוג של כל שאלה מזוהים לבד." style="min-height:130px;font-size:16px;margin-top:10px"></textarea>
     <div class="row" style="margin-top:8px;gap:8px"><button type="button" class="primary" id="j_read">קריאת השאלות</button><button type="button" class="ghost sm" id="j_clr" hidden>ניקוי</button></div>
     <p class="err" id="j_err" style="margin:8px 0 0"></p><div id="j_prev"></div>
@@ -4025,8 +4026,8 @@ function jsonPanel(host, o = {}){
   return ctl;
 }
 /* from "my repository": paste → check → saved as a private draft (no class, nothing sent) */
-async function importJson(folderId){
-  const d = sheet(`<h2>ייבוא שאלות מ-JSON</h2><p class="muted small" style="margin:0 0 12px">הדף נשמר כטיוטה פרטית. לא צריך לבחור כמות או סוג שאלות, הכול מזוהה מהתוכן. שום דבר לא נשלח לתלמידים.</p>
+async function importJson(folderId, opt = {}){
+  const d = sheet(`<h2>ייבוא משימה מקובץ</h2><p class="muted small" style="margin:0 0 12px">הדף נשמר כטיוטה פרטית. לא צריך לבחור כמות או סוג שאלות, הכול מזוהה מהתוכן. שום דבר לא נשלח לתלמידים.</p>
     <div id="jh"></div>
     <div id="ji_meta" hidden style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px"><label class="f" for="ji_t">שם הדף</label><input id="ji_t" type="text" maxlength="120" style="font-size:16px"><label class="f" for="ji_f">תיקייה</label><select id="ji_f"><option value="${esc(folderId||"")}">טוען…</option></select><div id="ji_set"></div></div>
     <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="light" id="ji_x">ביטול</button><button type="button" class="primary" id="ji_go" disabled>שמירה כטיוטה</button></div>`, true);
@@ -4034,6 +4035,7 @@ async function importJson(folderId){
   const ctl = jsonPanel($("#jh", d), { onChange: () => { const n = ctl ? ctl.ok().length + ctl.fixes().length : 0; $("#ji_meta", d).hidden = !n; $("#ji_go", d).disabled = !n; $("#ji_go", d).textContent = n === 1 ? "שמירת שאלה אחת כטיוטה" : n ? `שמירת ${n} שאלות כטיוטה` : "שמירה כטיוטה";
     if(n && !titled){ titled = true; const t = $("#ji_t", d); if(!t.value) t.value = ctl.st.title || `דף עבודה ${new Date().toLocaleDateString("he-IL", { day:"numeric", month:"numeric" })}`; }
     if(n) drawMeta(); } });
+  if(opt.pick) $("#j_file", d)?.click();  /* straight to the file picker (same tap, so iOS allows it) */
   fillFolderSelect($("#ji_f", d), folderId || null);
   let CLS = []; sb.from("hw_classes").select("id,name").then(r => { CLS = r.data || []; });
   const clsMatch = m => { const t = String(m?.class || "").replace(/["'״׳\s]/g, ""); return t ? CLS.find(c => c.name.replace(/["'״׳\s]/g, "") === t) || CLS.find(c => c.name.replace(/["'״׳\s]/g, "").includes(t)) : null; };
