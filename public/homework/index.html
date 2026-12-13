@@ -707,6 +707,7 @@
   /* a calmer builder: one title line, the chosen way in green, the AI steps as light lines inside step 3 */
   .wtitle{display:flex;align-items:center;gap:10px;margin:0 0 14px}
   .wtitle h1{margin:0}
+  @media (max-width:520px){ .wtitle{flex-wrap:wrap;row-gap:6px} .wtitle h1{flex:1 0 100%} }
   .mopt.on{border-color:var(--ok);background:var(--ok-wash,#EAF7EF)}
   .mopt.on .mic{background:var(--ok);color:#fff}
   .mopt.on .mradio{border-color:var(--ok);box-shadow:inset 0 0 0 5px var(--ok)}
@@ -739,6 +740,28 @@
   .rows > .swrap > .r:hover{background:var(--sun-wash)}
   .rows > .swrap{border-top:1px solid var(--line);border-bottom:0}
   .rows > .swrap:first-child{border-top:none}
+  /* my repository (private folders) + JSON import */
+  .avseg{margin:16px 0 0}
+  .fact{padding:12px 20px 8px;padding-inline-start:34px;border-top:1px solid var(--line)}
+  .fbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:520px}
+  .fbtns button{padding-inline:6px}
+  .fmeta{display:flex;gap:4px;margin-top:4px}
+  .fempty{padding:14px 20px 4px;padding-inline-start:34px}
+  .clsb .rows-in{border:0}
+  .clsb .rows-in > .swrap > .r,.clsb .rows-in > .r{padding-inline-start:34px}
+  .mtools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+  @media (max-width:520px){ .mtools{grid-template-columns:1fr 1fr} .mtools .primary{grid-column:1 / -1} }
+  .jtools{display:flex;flex-wrap:wrap;gap:8px}
+  .jsum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0 4px}
+  .jsum b{margin-inline-end:4px}
+  .jq{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+  .jq .qn{flex:none}
+  .jq.bad{background:color-mix(in srgb, var(--bad) 7%, transparent);border:1px solid color-mix(in srgb, var(--bad) 45%, transparent);padding:12px;margin:8px 0}
+  .jq.bad .qn{background:var(--bad);color:#fff}
+  .jq.fixing{border-style:dashed}
+  .jraw{display:block;direction:ltr;text-align:left;font-size:12px;white-space:pre-wrap;word-break:break-all;color:var(--muted);margin-top:6px}
+  .wsonly{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+  @media print{ .ansline{border-bottom:1px solid #000!important} }
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -898,6 +921,39 @@ function ask(html, okLabel="אישור", cancelLabel="ביטול", danger=false)
     d.showModal();
   });
 }
+/* one short text answer (a folder name) in the site's own sheet */
+function askName(title, value = "", ok = "שמירה", note = ""){
+  return new Promise(res => {
+    const d = sheet(`<h2>${title}</h2>${note?`<p class="muted small" style="margin:0 0 10px">${note}</p>`:""}<input id="nm_v" type="text" maxlength="60" value="${esc(value)}" style="font-size:16px" enterkeyhint="done">
+      <div class="row" style="margin-top:18px;justify-content:flex-end"><button type="button" class="light" id="nm_x">ביטול</button><button type="button" class="primary" id="nm_ok">${ok}</button></div>`);
+    const inp = $("#nm_v", d); setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    let done = false; const fin = v => { if(done) return; done = true; if(d.open) d.close(); res(v); };
+    $("#nm_x", d).onclick = () => fin(null);
+    $("#nm_ok", d).onclick = () => { const v = inp.value.trim(); if(!v) return inp.focus(); fin(v.slice(0, 60)); };
+    inp.onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); $("#nm_ok", d).click(); } };
+    d.addEventListener("close", () => fin(null), { once:true });
+  });
+}
+async function newFolder(){
+  const name = await askName("תיקייה חדשה", "", "יצירה", "רק אתם רואים את התיקייה. אפשר לשים בה טיוטות, דפי עבודה ומשימות שכבר נשלחו.");
+  if(!name) return null;
+  const { data, error } = await sb.from("hw_folders").insert({ name }).select("id,name,created_at").single();
+  if(error){ toast(error.message); return null; }
+  return data;
+}
+/* a folder picker that fills itself; "+ new folder" creates one on the spot */
+async function fillFolderSelect(sel, value){
+  const { data } = await sb.from("hw_folders").select("id,name").order("name");
+  if(!sel.isConnected) return;
+  const opts = (list, v) => `<option value="">ללא תיקייה</option>${list.map(f=>`<option value="${f.id}" ${f.id===v?"selected":""}>${esc(f.name)}</option>`).join("")}<option value="__new">+ תיקייה חדשה…</option>`;
+  let list = data || []; sel.innerHTML = opts(list, value); sel.dataset.v = value || ""; sel.dataset.ready = "1";
+  sel.addEventListener("change", async () => {
+    if(sel.value !== "__new"){ sel.dataset.v = sel.value; return; }
+    const f = await newFolder(); if(f){ list = [...list, f].sort((a,b)=>a.name.localeCompare(b.name, "he")); sel.dataset.v = f.id; }
+    sel.innerHTML = opts(list, sel.dataset.v); sel.dispatchEvent(new Event("input", { bubbles:true }));
+  });
+}
+const folderOf = sel => sel && sel.dataset.ready ? (sel.dataset.v || null) : undefined;
 function sheet(html, wide){ const d = $("#dlg"); d.className = wide ? "wide" : ""; d.innerHTML = html; math(d); d.showModal(); return d; }
 /* code boxes (class code, email code) */
 function codeBoxes(n, value="", numeric=false){
@@ -1082,7 +1138,7 @@ async function route(){
   if(h.startsWith("#/teacher/new")) return teacherNewAssignment(h.split("?")[1]);
   if(h.startsWith("#/teacher/c/")) return teacherClass(h.split("/")[3]);
   if(h.startsWith("#/teacher/st/")) return teacherStudent(h.split("/")[3]);
-  if(h.startsWith("#/teacher/print/")) return teacherPrint(h.split("/")[3]);
+  if(h.startsWith("#/teacher/print/")) return teacherPrint(h.split("/")[3]);  /* "<id>?key=1" = with answers */
   if(h.startsWith("#/teacher")) return teacherHome();
   return studentHome();
 }
@@ -2268,15 +2324,16 @@ async function openSBell(){
 }
 /* shared teacher data */
 async function loadAll(){
-  const [c, s, a, sub, q, rp, ex, xr] = await Promise.all([
+  const [c, s, a, sub, q, rp, ex, xr, fo] = await Promise.all([
     sb.from("hw_classes").select(CL_COLS).order("created_at"),
     sb.from("hw_students").select("id,class_id,display_name,username,created_at,teacher_note,email,claimed_at").order("display_name"),
-    sb.from("hw_assignments").select("id,title,is_open,opens_at,opened_at,reviewed_at,due_at,created_at,mode,weight,time_limit_min,show_results,hw_assignment_classes(class_id)").order("created_at",{ascending:false}),
+    sb.from("hw_assignments").select("id,title,is_open,opens_at,opened_at,reviewed_at,due_at,created_at,mode,weight,time_limit_min,show_results,folder_id,hw_assignment_classes(class_id)").order("created_at",{ascending:false}),
     sb.from("hw_submissions").select("id,assignment_id,student_id,score,max_score,manual_score,created_at").order("created_at"),
     sb.from("hw_questions").select("id,assignment_id,topic"),
     sb.from("hw_claim_reports").select("id,student_id,note,created_at,kind").eq("resolved", false).order("created_at"),
     sb.rpc("hw_teacher_ext_all"),
-    sb.rpc("hw_teacher_ext_list")
+    sb.rpc("hw_teacher_ext_list"),
+    sb.from("hw_folders").select("id,name,created_at").order("name")
   ]);
   const err = c.error || s.error || a.error || sub.error || q.error; if(err) throw err;
   const D = { classes:c.data, students:s.data, assignments:a.data, subs:sub.data, questions:q.data, reports:rp.data||[] };
@@ -2286,7 +2343,7 @@ async function loadAll(){
   D.eff = x => pct(x.manual_score ?? x.score, x.max_score);
   D.asgFor = cid => D.assignments.filter(a => a.hw_assignment_classes.some(x=>x.class_id===cid));
   D.studentsOf = cid => D.students.filter(s => s.class_id===cid);
-  D.xreq = xr?.data || [];
+  D.xreq = xr?.data || []; D.folders = fo?.data || [];
   D.ext = {}; (ex?.data||[]).forEach(e => { D.ext[e.assignment_id+"|"+e.student_id] = e.until; });
   /* a published graded task whose (personal) deadline passed with no submission counts as 0, but only for a student who was in the class before it was due */
   D.isMissed = (st, a) => { if(a.mode==="practice" || !a.due_at || (!a.is_open && !a.opened_at) || D.last[st.id+"|"+a.id]) return false;
@@ -2323,7 +2380,7 @@ async function teacherHome(){
   show(tab);
 }
 function newAssignment(D, preset){
-  const q = new URLSearchParams(); if(preset?.class_id) q.set("c", preset.class_id); if(preset?.title) q.set("t", preset.title);
+  const q = new URLSearchParams(); if(preset?.class_id) q.set("c", preset.class_id); if(preset?.title) q.set("t", preset.title); if(preset?.folder) q.set("f", preset.folder);
   go("#/teacher/new" + (q.toString() ? "?" + q : ""));
 }
 async function teacherNewAssignment(qs){
@@ -2333,8 +2390,9 @@ async function teacherNewAssignment(qs){
   const { data:cl } = await sb.from("hw_classes").select(CL_COLS).order("created_at"); if(seq!==navSeq) return;
   CL = cl || []; Q = []; removed = []; dirty = false;
   try{ sessionStorage.removeItem("hw-wiz-new"); sessionStorage.removeItem("hw-wiz-m-new"); }catch(e){}
-  ACL = p.get("c") ? [p.get("c")] : CL.length === 1 ? [CL[0].id] : [];
-  A = { _new:true, title:p.get("t")||"", description:"", mode:"homework", is_open:false, show_results:true, max_attempts:2, reroll:true, shuffle:false, weight:1, time_limit_min:null };
+  /* started from "my repository": a private worksheet, so no class is ticked in advance */
+  ACL = p.get("c") ? [p.get("c")] : p.has("f") ? [] : CL.length === 1 ? [CL[0].id] : [];
+  A = { _new:true, title:p.get("t")||"", description:"", mode:"homework", is_open:false, show_results:true, max_attempts:2, reroll:true, shuffle:false, weight:1, time_limit_min:null, folder_id:p.get("f")||null };
   assignWizard(0);
 }
 const modeDefaults = m => ({ max_attempts: m==="practice" ? null : m==="exam" ? 1 : 2, reroll: m!=="exam", time_limit_min: m==="exam" ? 45 : null });
@@ -2346,15 +2404,15 @@ function assignWizard(start){
   const ss = (k, v) => { try{ if(v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); }catch(e){ return null; } };
   let method = ss(mkey) || (Q.length ? "manual" : null);
   let reach = +ss(key) || 0;
-  if(!A._new) reach = Math.max(reach, ACL.length && A.title ? 1 : 0, method ? 2 : 0, Q.length ? 3 : 0);
+  if(!A._new) reach = Math.max(reach, A.title ? 1 : 0, method ? 2 : 0, Q.length ? 3 : 0);
   let cur = start != null ? Math.min(start, reach) : Math.min(reach, 4);
-  const MN = { ai:"בנייה עם AI", manual:"בנייה ידנית", bank:"שאלות מהמאגר" }, mName = { homework:"שיעורי בית", exam:"מבחן", practice:"תרגול חופשי" };
-  const summary = i => i===0 ? [A.title, mName[A.mode], CL.filter(c=>ACL.includes(c.id)).map(c=>c.name).join(", ")].filter(Boolean).join(" · ")
+  const MN = { ai:"בנייה עם AI", json:"ייבוא JSON", manual:"בנייה ידנית", bank:"שאלות מהמאגר" }, mName = { homework:"שיעורי בית", exam:"מבחן", practice:"תרגול חופשי" };
+  const summary = i => i===0 ? [A.title, mName[A.mode], CL.filter(c=>ACL.includes(c.id)).map(c=>c.name).join(", ") || "בלי כיתה"].filter(Boolean).join(" · ")
     : i===1 ? (MN[method] || "") : i===2 ? (Q.length ? `${Q.length} שאלות` : "")
     : i===3 ? [A.mode==="practice" ? "בלי הגבלת ניסיונות" : A.max_attempts ? (A.max_attempts===1 ? "הגשה אחת" : `${A.max_attempts} ניסיונות`) : "ללא הגבלה", A.time_limit_min ? `${A.time_limit_min} דקות` : "", A.show_results ? "ציון מוצג" : "ציון מוסתר"].filter(Boolean).join(" · ") : "";
   const CHK = `<svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
   app().innerHTML = `${backBtn("כל המשימות","#/teacher?tab=a")}
-    <div class="wtitle"><h1 id="ttl">${A._new ? "משימה חדשה" : esc(A.title)}</h1><span class="chip" title="התלמידים יראו את המשימה רק אחרי הפרסום">טיוטה</span>${A._new ? "" : `<span class="grow"></span><button type="button" class="ghost sm danger" id="wdel">מחיקת הטיוטה</button>`}</div>
+    <div class="wtitle"><h1 id="ttl">${A._new ? "משימה חדשה" : esc(A.title)}</h1><span class="chip" title="התלמידים יראו את המשימה רק אחרי הפרסום">טיוטה</span>${A._new ? "" : `<span class="grow"></span><button type="button" class="ghost sm" id="wprint">הדפסה</button><button type="button" class="ghost sm danger" id="wdel">מחיקת הטיוטה</button>`}</div>
     <div class="wiz" id="wiz">${STEPS.map((t,i)=>`<section class="wstep" data-i="${i}"><button type="button" class="wsh" aria-expanded="false"><span class="wnum"><span class="n">${i+1}</span>${CHK}</span><span class="grow"><b>${t}</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"></div></div></section>`).join("")}</div>
     <div class="wbar" id="wbar" role="navigation" aria-label="התקדמות בבניית המשימה"><button type="button" class="light" id="wb">חזרה</button><div class="wbi"><div class="wbt" id="wbt" aria-live="polite"></div><div class="wbp">${STEPS.map(()=>"<i></i>").join("")}</div></div><button type="button" class="primary" id="wf">המשך</button></div>`;
   const secs = $$(".wstep"), body = i => $(".wsbi", secs[i]);
@@ -2384,16 +2442,22 @@ function assignWizard(start){
     unsaved = false; b.oninput = b.onchange = () => { if(i === 0 || i === 3) unsaved = true; };
     if(i === 0){ b.innerHTML = `<div id="tab"></div>`; tabSettings("details"); }
     if(i === 1){
-      const IC_ = { ai:`<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>`, manual:`<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`, bank:`<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>` };
+      const IC_ = { ai:`<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>`, json:`<path d="M8 4H6.5A1.5 1.5 0 0 0 5 5.5v4L3.5 12 5 14.5v4A1.5 1.5 0 0 0 6.5 20H8"/><path d="M16 4h1.5A1.5 1.5 0 0 1 19 5.5v4l1.5 2.5-1.5 2.5v4a1.5 1.5 0 0 1-1.5 1.5H16"/>`, manual:`<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`, bank:`<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>` };
       const opt = (m, t, d) => `<button type="button" class="mopt ${method===m?"on":""}" role="radio" aria-checked="${method===m}" data-m="${m}"><span class="mic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${IC_[m]}</svg></span><span class="grow"><b>${t}</b><small>${d}</small></span><span class="mradio" aria-hidden="true"></span></button>`;
       b.innerHTML = `<p class="qhow">איך תרצו לבנות את השאלות?</p><div class="mopts" role="radiogroup" aria-label="שיטת בנייה">
-        ${opt("ai", "בנייה עם AI", "כותבים על מה השאלות, וה-AI מכין אותן")}${opt("manual", "בנייה ידנית", "כותבים שאלה אחר שאלה")}${opt("bank", "שאלות מהמאגר", "בוחרים שאלות מוכנות של מורים")}</div>
+        ${opt("ai", "בנייה עם AI", "כותבים על מה השאלות, וה-AI מכין אותן")}${opt("json", "ייבוא JSON", "יש לכם תשובה מ-ChatGPT? מדביקים, והשאלות מזוהות לבד")}${opt("manual", "בנייה ידנית", "כותבים שאלה אחר שאלה")}${opt("bank", "שאלות מהמאגר", "בוחרים שאלות מוכנות של מורים")}</div>
         ${Q.length ? `<p class="muted small" style="margin:12px 0 0">כבר יש במשימה ${Q.length} שאלות. השיטה שתבחרו תוסיף עליהן.</p>` : ""}`;
       $$(".mopt", b).forEach(o => o.onclick = () => { method = o.dataset.m; ss(mkey, method); $$(".mopt", b).forEach(x => { x.classList.toggle("on", x === o); x.setAttribute("aria-checked", String(x === o)); }); bar(); });
     }
     if(i === 2){ b.innerHTML = `<div id="tab"></div>`; tabQuestions(method || "manual"); }
     if(i === 3){ b.innerHTML = `<p class="muted small" style="margin:0 0 8px">ההגדרות כבר מותאמות לסוג המשימה. אפשר פשוט להמשיך.</p><div id="tab"></div>`; tabSettings("settings"); }
-    if(i === 4){ b.innerHTML = `<div class="card"><div class="bd" id="wpub"></div></div><h3 style="margin:18px 0 8px">כך התלמידים יראו את המשימה</h3><div id="tab"></div>`; drawPublish(); tabPreview(); }
+    if(i === 4){ b.innerHTML = `<div class="card"><div class="bd"><div id="wcls"></div><div id="wpub"></div>
+        <div class="wsonly"><b>רק דף עבודה?</b><div class="muted small" style="margin:2px 0 10px">אפשר להדפיס או לשמור כ-PDF בלי לפרסם. המשימה נשארת טיוטה, ורק אתם רואים אותה.</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="light sm" id="wpr1">הדפסה</button><button type="button" class="light sm" id="wpr2">הדפסה עם תשובות</button><button type="button" class="ghost sm" id="wkeep">שמירה בלי לפרסם</button></div></div></div></div>
+        <h3 style="margin:18px 0 8px">כך התלמידים יראו את המשימה</h3><div id="tab"></div>`;
+      drawCls(); drawPublish(); tabPreview();
+      $("#wpr1").onclick = () => go("#/teacher/print/" + A.id); $("#wpr2").onclick = () => go("#/teacher/print/" + A.id + "?key=1");
+      $("#wkeep").onclick = () => { window.AVIEW = A.folder_id ? "mine" : window.AVIEW; toast("נשמר כטיוטה. התלמידים לא רואים אותה"); go("#/teacher?tab=a"); }; }
     bar();
   };
   const go_ = async i => {
@@ -2412,10 +2476,10 @@ function assignWizard(start){
   /* saving the open step; true when it is safely stored */
   const save0 = async () => {
       if(!$("#s_title").value.trim()){ $("#s_title").focus(); toast("תנו שם למשימה"); return false; }
-      if(CL.length && !$$(".s_cls:checked").length){ toast("בחרו לפחות כיתה אחת"); return false; }
       const mode = $("#s_mode button.on")?.dataset.m || "homework", changed = A._new || mode !== A.mode;
       if(A._new){
-        const { data, error } = await sb.from("hw_assignments").insert({ title:$("#s_title").value.trim(), is_open:false, mode, show_results:true, ...modeDefaults(mode) }).select("*").single();
+        const fold = folderOf($("#s_fold")); 
+        const { data, error } = await sb.from("hw_assignments").insert({ title:$("#s_title").value.trim(), is_open:false, mode, show_results:true, ...modeDefaults(mode), folder_id: fold === undefined ? (A.folder_id || null) : fold }).select("*").single();
         if(error){ toast(error.message); return false; }
         const keep = { desc:$("#s_desc").value, cls:$$(".s_cls:checked").map(x=>x.value) };
         A = data; ACL = [];
@@ -2436,6 +2500,8 @@ function assignWizard(start){
     if(cur === 0){ if(await save0()) advance(0); return; }
     if(cur === 1){ if(!method) return toast("בחרו איך לבנות את השאלות"); ss("hw-wiz-m-" + A.id, method); return advance(1); }
     if(cur === 2){
+      /* imported questions still waiting in the preview go in first */
+      if($("#j_add") && !$("#j_addrow").hidden) $("#j_add").click();
       if(!(await save2())) return;
       if(!Q.length) return toast(method === "bank" ? "בחרו שאלות מהמאגר כדי להמשיך" : "הוסיפו לפחות שאלה אחת");
       return advance(2);
@@ -2445,6 +2511,14 @@ function assignWizard(start){
   });
   const back = () => { const c = ai(); if(c && c.back()) return; go_(cur - 1); };
   let pubDue;
+  /* no class chosen yet: choosing one is part of sending ("שיבוץ לכיתה") */
+  let pubCls = null;
+  const drawCls = () => { const el = $("#wcls"); if(!el) return; if(ACL.length){ el.innerHTML = ""; pubCls = null; return; }
+    pubCls = [];
+    el.innerHTML = `<b>לאיזו כיתה לשלוח?</b><div class="muted small" style="margin:2px 0 8px">המשימה עוד לא משויכת לכיתה. התלמידים יראו אותה ויקבלו התראה רק אחרי הפרסום.</div>
+      ${CL.length ? CL.map(c=>`<label class="chk" style="margin:6px 0"><input type="checkbox" class="wp_cls" value="${c.id}"><span>${esc(c.name)}</span></label>`).join("") : `<p class="muted small">אין עדיין כיתות. אפשר להדפיס את הדף בלי לשלוח.</p>`}<div style="height:16px"></div>`;
+    $$(".wp_cls", el).forEach(x => x.onchange = () => { pubCls = $$(".wp_cls:checked", el).map(y => y.value); });
+  };
   const drawPublish = () => {
     const el = $("#wpub"); if(!el) return;
     if(A.mode === "practice"){ el.innerHTML = `<b>תרגול חופשי</b><div class="muted small">אין מועד סיום: התרגול נשאר פתוח, ותוכלו לסגור אותו מתי שתרצו.</div>`; pubDue = null; return; }
@@ -2460,7 +2534,10 @@ function assignWizard(start){
   };
   const publish = async () => {
     if(!Q.length) return toast("אין שאלות במשימה");
-    if(!ACL.length) return toast("בחרו כיתה בשלב הפרטים");
+    if(!ACL.length){
+      if(!pubCls?.length) return toast("בחרו כיתה לשליחה, או השאירו את זה כדף עבודה");
+      const r = await sb.from("hw_assignment_classes").insert(pubCls.map(c=>({ assignment_id:A.id, class_id:c }))); if(r.error) return toast(r.error.message); ACL = pubCls;
+    }
     if(pubDue === undefined || (pubDue && isPast(pubDue))) return toast("בחרו מועד סיום בעתיד, או ללא מועד סיום");
     const { error } = await sb.from("hw_assignments").update({ is_open:true, ...(A.mode==="practice" ? {} : { due_at:pubDue }) }).eq("id", A.id);
     if(error) return toast(error.message);
@@ -2483,6 +2560,15 @@ function assignWizard(start){
       if(ok){ dirty = false; toast("נשמר בטיוטות"); fin(true); } else { b.disabled = false; b.textContent = "שמירה בטיוטות ויציאה"; } };
   });
   if($("#wdel")) $("#wdel").onclick = () => { window.WIZBAR = null; window.LEAVEGUARD = null; deleteAssignment(); };
+  if($("#wprint")) $("#wprint").onclick = async () => {
+    if(cur === 2 && dirty){ if(!(await save2())) return; }
+    if(!Q.length) return toast("אין עדיין שאלות להדפסה");
+    const d = sheet(`<h2>הדפסה</h2><p class="muted small" style="margin:0 0 14px">דף עבודה נקי עם מקום לתשובות. אפשר גם לשמור כ-PDF מחלון ההדפסה. שום דבר לא נשלח לתלמידים.</p>
+      <div style="display:grid;gap:10px"><button type="button" class="primary" id="pp1">דף לתלמידים</button><button type="button" class="light" id="pp2">דף עם תשובות (למורה)</button><button type="button" class="ghost" id="pp0">ביטול</button></div>`);
+    $("#pp0", d).onclick = () => d.close();
+    $("#pp1", d).onclick = () => { d.close(); go("#/teacher/print/" + A.id); };
+    $("#pp2", d).onclick = () => { d.close(); go("#/teacher/print/" + A.id + "?key=1"); };
+  };
   secs.forEach((sec, i) => $(".wsh", sec).onclick = () => { if(!busyNow) go_(i); });
   paint(); render(cur);
 }
@@ -2676,19 +2762,64 @@ function tabAssignments(D){
     const draft = true; /* every task can be swiped to delete; the confirmation says what will be lost */
     return `${draft?`<div class="swrap" data-did="${a.id}"><button type="button" class="swdel" tabindex="-1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>מחיקה</button>`:""}<div class="r" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}
       <div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div>
-        <div class="sub">${a.hw_assignment_classes.length?esc(a.hw_assignment_classes.map(x=>cname[x.class_id]).join(", ")):'<span style="color:var(--bad)">לא משויכת לכיתה</span>'}, ${qn} שאלות</div></div>
+        <div class="sub">${a.hw_assignment_classes.length?esc(a.hw_assignment_classes.map(x=>cname[x.class_id]).join(", ")):a.folder_id?`<span>בתיקייה "${esc(D.folders.find(f=>f.id===a.folder_id)?.name||"")}", בלי כיתה</span>`:'<span style="color:var(--bad)">לא משויכת לכיתה</span>'}, ${qn} שאלות</div></div>
       <div class="end"><div class="hide-m" style="width:110px">${aState(a)==="active"||aState(a)==="ended"?`<div class="tiny muted">${n} מתוך ${sts.length} הגישו</div><div class="meter" style="margin-top:5px"><i style="width:${p}%"></i></div>`:""}</div>${status(a)}${IC.chev}</div></div>${draft?`<button type="button" class="ghost sm dtrash" data-dt="${a.id}" aria-label="מחיקת המשימה">מחיקה</button></div>`:""}`;
   };
+  const view = window.AVIEW || "all";
   $("#tab").innerHTML = `
+    <div class="seg avseg" id="aview" role="tablist"><button type="button" data-v="all">כל המשימות</button><button type="button" data-v="mine">המאגר שלי</button></div>
+    <div id="av_all" ${view==="all"?"":"hidden"}>
     ${!D.classes.length ? `<div class="note">כדי שתלמידים יוכלו להצטרף, צרו קודם כיתה בלשונית "כיתות".</div>` : ""}
     <div class="row" style="margin-top:16px"><input id="fq" type="text" class="grow" placeholder="חיפוש משימה" style="max-width:320px"><select id="fc" style="width:auto"><option value="">כל הכיתות</option>${D.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
-    <div class="card"><div class="rows" id="alist"></div></div>
+    <div class="card"><div class="rows" id="alist"></div></div></div>
+    <div id="av_mine" ${view==="mine"?"":"hidden"}>
+      <p class="muted small" style="margin:14px 0 0">תיקיות פרטיות לטיוטות ולדפי עבודה. התלמידים לא רואים אותן, ושום דבר לא נשלח מכאן עד ששולחים לכיתה.</p>
+      <div class="mtools"><button type="button" class="primary" id="mf_imp">ייבוא JSON</button><button type="button" class="light" id="mf_ws">דף עבודה חדש</button><button type="button" class="light" id="mf_new">תיקייה חדשה</button></div>
+      <div class="card"><div id="mlist"></div></div></div>
     <p class="tiny muted touch-only" id="swhint" hidden>כדי למחוק משימה, החליקו את השורה שלה ימינה.</p>`;
-  const draw = () => {
-    const q = $("#fq").value.trim(), c = $("#fc").value;
-    const list = D.assignments.filter(a => (!q || a.title.includes(q)) && (!c || a.hw_assignment_classes.some(x=>x.class_id===c)));
-    $("#alist").innerHTML = list.length ? list.map(row).join("") : `<div class="empty"><b>${D.assignments.length?"לא נמצאו משימות":"עוד אין משימות"}</b>${D.assignments.length?"":"צרו משימה, או שלחו ל-Claude דף עבודה והוא יכניס אותו לכאן."}</div>`;
-    $$("#alist [data-href]").forEach(el => el.onclick = () => { const w = el.closest(".swrap"); if(w && w.classList.contains("open")){ w.classList.remove("open"); el.style.transform = ""; return; } go(el.dataset.href); });
+  const setView = v => { window.AVIEW = v; $$("#aview button").forEach(b => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-selected", String(b.dataset.v === v)); }); $("#av_all").hidden = v !== "all"; $("#av_mine").hidden = v !== "mine"; };
+  $$("#aview button").forEach(b => b.onclick = () => setView(b.dataset.v)); setView(view);
+  const FOPEN = window.FOPEN || (window.FOPEN = new Set());
+  const drawMine = () => {
+    const box = $("#mlist"); if(!box) return;
+    const loose = D.assignments.filter(a => !a.folder_id && !a.hw_assignment_classes.length);
+    const grp = (k, name, items, f) => { const open = FOPEN.has(k) || (D.folders.length === 1 && !FOPEN.has("x"+k));
+      return `<div class="clsgrp ${open?"open":""}" data-fk="${k}"><button type="button" class="clsh" data-grp="${k}" aria-expanded="${open}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--pri)"><path d="M3 6.5h6l2 2h10V19H3z"/></svg><span class="grow"><b>${esc(name)}</b></span><span class="chip">${items.length}</span>${IC.chev}</button>
+        <div class="clsb">${items.length ? `<div class="rows rows-in">${items.map(row).join("")}</div>` : `<p class="muted small fempty">${f ? "התיקייה ריקה. אפשר להעביר אליה משימות, או לבנות כאן דף עבודה." : ""}</p>`}
+        ${f ? `<div class="fact"><div class="fbtns"><button type="button" class="light sm" data-fws="${f.id}">דף עבודה חדש</button><button type="button" class="light sm" data-fimp="${f.id}">ייבוא JSON</button><button type="button" class="light sm" data-fadd="${f.id}">העברה לכאן</button></div>
+          <div class="fmeta"><button type="button" class="ghost sm" data-fren="${f.id}">שינוי שם</button><button type="button" class="ghost sm danger" data-fdel="${f.id}">מחיקת התיקייה</button></div></div>` : ""}</div></div>`; };
+    box.innerHTML = (D.folders.length || loose.length) ? D.folders.map(f => grp(f.id, f.name, D.assignments.filter(a => a.folder_id === f.id), f)).join("") + (loose.length ? grp("loose", "בלי תיקייה ובלי כיתה", loose, null) : "")
+      : `<div class="empty"><b>עוד אין תיקיות</b>צרו תיקייה, למשל "אלגברה ט" או "דפי חזרה", ושימו בה דפי עבודה ומשימות.</div>`;
+    $$(".clsh", box).forEach(h => h.onclick = () => { const g = h.closest(".clsgrp"), k = h.dataset.grp, o = !g.classList.contains("open"); g.classList.toggle("open", o); h.setAttribute("aria-expanded", String(o)); if(o){ FOPEN.add(k); FOPEN.delete("x"+k); } else { FOPEN.delete(k); FOPEN.add("x"+k); } });
+    $$("[data-fws]", box).forEach(b => b.onclick = () => newAssignment(D, { folder:b.dataset.fws }));
+    $$("[data-fimp]", box).forEach(b => b.onclick = () => importJson(b.dataset.fimp));
+    $$("[data-fren]", box).forEach(b => b.onclick = async () => { const f = D.folders.find(x => x.id === b.dataset.fren); const name = await askName("שינוי שם התיקייה", f.name); if(!name || name === f.name) return;
+      const { error } = await sb.from("hw_folders").update({ name }).eq("id", f.id); if(error) return toast(error.message); f.name = name; D.folders.sort((a,b)=>a.name.localeCompare(b.name, "he")); drawMine(); toast("השם עודכן"); });
+    $$("[data-fdel]", box).forEach(b => b.onclick = async () => { const f = D.folders.find(x => x.id === b.dataset.fdel), n = D.assignments.filter(a => a.folder_id === f.id).length;
+      if(!(await ask(`<h2>למחוק את התיקייה "${esc(f.name)}"?</h2><p class="muted">${n ? `${n} המשימות שבה <b>לא יימחקו</b>. הן יישארו בלשונית "כל המשימות".` : "התיקייה ריקה."}</p>`, "מחיקת התיקייה", "ביטול", true))) return;
+      const { error } = await sb.from("hw_folders").delete().eq("id", f.id); if(error) return toast(error.message);
+      D.folders = D.folders.filter(x => x.id !== f.id); D.assignments.forEach(a => { if(a.folder_id === f.id) a.folder_id = null; }); drawMine(); toast("התיקייה נמחקה"); });
+    $$("[data-fadd]", box).forEach(b => b.onclick = () => moveInto(b.dataset.fadd));
+    bindRows(box);
+  };
+  /* pick tasks to put in a folder */
+  const moveInto = fid => { const f = D.folders.find(x => x.id === fid), list = D.assignments.filter(a => a.folder_id !== fid);
+    if(!list.length) return toast("כל המשימות כבר בתיקייה הזו");
+    const d = sheet(`<h2>העברה לתיקייה "${esc(f.name)}"</h2><p class="muted small" style="margin:0 0 10px">משימה נמצאת בתיקייה אחת בלבד. העברה לא משנה כלום אצל התלמידים.</p>
+      <div style="max-height:52vh;overflow:auto;border:1px solid var(--line)">${list.map(a => `<label class="chk" style="margin:0;padding:12px 14px;border-bottom:1px solid var(--line)"><input type="checkbox" value="${a.id}"><span><b>${esc(a.title)}</b> <span class="muted small">${aState(a)==="draft"?"טיוטה":esc(a.hw_assignment_classes.map(x=>cname[x.class_id]).filter(Boolean).join(", "))}${a.folder_id?` · עכשיו ב"${esc(D.folders.find(x=>x.id===a.folder_id)?.name||"")}"`:""}</span></span></label>`).join("")}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="light" id="mv_x">ביטול</button><button type="button" class="primary" id="mv_go" disabled>העברה</button></div>`);
+    const picked = () => $$("input:checked", d).map(x => x.value);
+    d.addEventListener("change", () => { const n = picked().length; $("#mv_go", d).disabled = !n; $("#mv_go", d).textContent = n ? `העברת ${n}` : "העברה"; });
+    $("#mv_x", d).onclick = () => d.close();
+    $("#mv_go", d).onclick = async () => { const ids = picked(); const { error } = await sb.from("hw_assignments").update({ folder_id:fid }).in("id", ids); if(error) return toast(error.message);
+      D.assignments.forEach(a => { if(ids.includes(a.id)) a.folder_id = fid; }); FOPEN.add(fid); d.close(); drawMine(); toast(`הועברו ${ids.length} משימות`); };
+  };
+  $("#mf_new").onclick = async () => { const f = await newFolder(); if(!f) return; D.folders = [...D.folders, f].sort((a,b)=>a.name.localeCompare(b.name, "he")); FOPEN.add(f.id); drawMine(); };
+  $("#mf_ws").onclick = () => newAssignment(D, { folder: D.folders.length === 1 ? D.folders[0].id : "" });
+  $("#mf_imp").onclick = () => importJson(D.folders.length === 1 ? D.folders[0].id : "");
+  const redraw = () => { draw(); drawMine(); };
+  const bindRows = root => {
+    $$("[data-href]", root).forEach(el => el.onclick = () => { const w = el.closest(".swrap"); if(w && w.classList.contains("open")){ w.classList.remove("open"); el.style.transform = ""; return; } go(el.dataset.href); });
     /* drafts: swipe the row to reveal "delete" (phones), or the delete button on wide screens */
     const delDraft = async id => { const a = D.assignments.find(x=>x.id===id); if(!a) return;
       const n = D.subs.filter(x=>x.assignment_id===id).length, kids = new Set(D.subs.filter(x=>x.assignment_id===id && x.student_id).map(x=>x.student_id)).size, isDraft = aState(a) === "draft";
@@ -2696,8 +2827,8 @@ function tabAssignments(D){
         : `<p class="muted">${isDraft ? "הטיוטה והשאלות שבה יימחקו." : "המשימה והשאלות שבה יימחקו. עוד אין הגשות."} אי אפשר לבטל.</p>`;
       if(!(await ask(`<h2>למחוק את ${isDraft ? "הטיוטה" : "המשימה"} "${esc(a.title)}"?</h2>${msg}`, n ? `מחיקה כולל ${n} הגשות` : "מחיקה", "ביטול", true))) return;
       const { error } = await sb.from("hw_assignments").delete().eq("id", id); if(error) return toast(error.message);
-      D.assignments = D.assignments.filter(x=>x.id!==id); D.subs = D.subs.filter(x=>x.assignment_id!==id); const w = $(`.swrap[data-did="${id}"]`); if(w){ w.classList.add("gone"); setTimeout(draw, 280); } else draw(); toast(isDraft ? "הטיוטה נמחקה" : "המשימה נמחקה"); };
-    $$("#alist .swrap").forEach(w => { const r = $(".r", w), W = 96; let x0 = 0, y0 = 0, dx = 0, on = null;
+      D.assignments = D.assignments.filter(x=>x.id!==id); D.subs = D.subs.filter(x=>x.assignment_id!==id); const w = $(`.swrap[data-did="${id}"]`); if(w){ w.classList.add("gone"); setTimeout(redraw, 280); } else redraw(); toast(isDraft ? "הטיוטה נמחקה" : "המשימה נמחקה"); };
+    $$(".swrap", root).forEach(w => { const r = $(".r", w), W = 96; let x0 = 0, y0 = 0, dx = 0, on = null;
       $(".swdel", w).onclick = () => delDraft(w.dataset.did);
       r.addEventListener("touchstart", e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = null; r.style.transition = "none"; }, { passive:true });
       r.addEventListener("touchmove", e => { const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
@@ -2705,10 +2836,16 @@ function tabAssignments(D){
         if(!on) return; const base = w.classList.contains("open") ? W : 0; dx = Math.max(0, Math.min(W + 24, base + mx)); r.style.transform = `translateX(${dx}px)`; }, { passive:true });
       r.addEventListener("touchend", () => { r.style.transition = ""; if(!on) return; const open = dx > W/2; w.classList.toggle("open", open); r.style.transform = open ? `translateX(${W}px)` : ""; });
     });
-    $$("#alist [data-dt]").forEach(b => b.onclick = e => { e.stopPropagation(); delDraft(b.dataset.dt); });
-    const hint = $("#swhint"); if(hint) hint.hidden = !$("#alist .swrap");
+    $$("[data-dt]", root).forEach(b => b.onclick = e => { e.stopPropagation(); delDraft(b.dataset.dt); });
+    const hint = $("#swhint"); if(hint) hint.hidden = !$(".swrap", $("#tab"));
   };
-  $("#fq").oninput = draw; $("#fc").onchange = draw; draw();
+  const draw = () => {
+    const q = $("#fq").value.trim(), c = $("#fc").value;
+    const list = D.assignments.filter(a => (!q || a.title.includes(q)) && (!c || a.hw_assignment_classes.some(x=>x.class_id===c)));
+    $("#alist").innerHTML = list.length ? list.map(row).join("") : `<div class="empty"><b>${D.assignments.length?"לא נמצאו משימות":"עוד אין משימות"}</b>${D.assignments.length?"":"צרו משימה, או שלחו ל-Claude דף עבודה והוא יכניס אותו לכאן."}</div>`;
+    bindRows($("#alist"));
+  };
+  $("#fq").oninput = draw; $("#fc").onchange = draw; redraw();
 }
 function tabClasses(D){
   $("#tab").innerHTML = `
@@ -3271,18 +3408,20 @@ function downloadCsv(name, rows){
 /* questions from AI: a shared "AlfaMath format" any AI can produce */
 function aiPrompt(o){
   const mix = { number:"רוב השאלות עם תשובה מספרית, מעט אמריקאיות לשאלות הבנה, ותשובה במילים רק כשהתשובה היא מושג", choice:"רוב השאלות אמריקאיות עם 4 אפשרויות", text:"רוב השאלות עם תשובה של מילה או מושג", mixed:"שילוב שווה של מספרי, אמריקאי ומילולי", understand:"שאלות הבנה: אמריקאיות שהמסיחים בהן הם טעויות נפוצות, שאלות של סימון כמה תשובות נכונות, וטענות נכון / לא נכון" }[o.mix];
-  const task = o.source==="sheet"
+  const task = o.source==="own"
+    ? `צור שאלות לפי הבקשה שלי שכתובה בסוף ההודעה (נושא, כמות ורמה), או הפוך לשאלות את דף העבודה שאצרף, בלי לשנות את המספרים שבו. אם כתבתי כמות, ספור שיש בדיוק כמה שביקשתי. אם לא כתבתי, החלט לבד.`
+    : o.source==="sheet"
     ? `הפוך את דף העבודה שאצרף (צילום, PDF או טקסט) לשאלות לאתר. שמור על סדר השאלות ועל המספרים שבדף.`
     : `כתוב בדיוק ${o.count} שאלות ב${o.subject} בנושא "${o.topic||"___"}" ${o.college ? "לקבוצת" : "לכיתה"} ${o.grade||"___"}, ברמת קושי ${o.level}. במערך questions חייבות להיות ${o.count} שאלות – ספור לפני שאתה מחזיר.`;
   return `אתה עוזר למורה ליצור שאלות לאתר שיעורי הבית AlfaMath. האתר בודק רק תשובה סופית, בלי דרך פתרון.
 
 המשימה: ${task}
-${o.notes ? "דגשים מהמורה: " + o.notes + "\n" : ""}סוגי שאלות: ${mix}.
+${o.notes ? "דגשים מהמורה: " + o.notes + "\n" : ""}סוגי שאלות: ${mix || "לכל שאלה הסוג שמתאים לה: מספרית כשהתשובה מספר, אמריקאית לשאלות הבנה, ותשובה במילה רק כשהתשובה היא מושג"}.
 ${o.figures ? "הוסף שרטוט לכל שאלה שצריך בה שרטוט (גיאומטריה, גרפים, מעגלים חשמליים, כוחות)." : "בלי שרטוטים."}
 ${o.params ? "בשאלות מספריות שאפשר, תן לכל תלמיד מספרים אחרים: כתוב משתנים בסוגריים מסולסלים בתוך השאלה, הגדר להם טווח ב-params, וכתוב את התשובה כנוסחה ב-formula." : ""}
 
 לפני שאתה כותב: פתור כל שאלה בעצמך פעמיים ובדוק שהתשובה נכונה.
-${o.source==="sheet" ? "" : `אם הנושא לא נלמד בדרך כלל ${o.college ? "בקבוצה כזו" : "בכיתה הזו"} (למשל מספרים מרוכבים בכיתה ט): אל תחליף נושא. כתוב את השאלות ברמה הבסיסית ביותר של הנושא, והוסף ל-JSON שדה "note" עם משפט אחד למורה שמסביר את זה. אם הנושא מתאים, אל תכתוב note.`}
+${o.source==="sheet" || o.source==="own" ? "" : `אם הנושא לא נלמד בדרך כלל ${o.college ? "בקבוצה כזו" : "בכיתה הזו"} (למשל מספרים מרוכבים בכיתה ט): אל תחליף נושא. כתוב את השאלות ברמה הבסיסית ביותר של הנושא, והוסף ל-JSON שדה "note" עם משפט אחד למורה שמסביר את זה. אם הנושא מתאים, אל תכתוב note.`}
 
 שאלות בלי תשובה מספרית (הסבר, הוכח, נמק, תאר, השווה): ${{
     convert: `אל תשמיט אותן. הפוך כל אחת לשאלות שבודקות הבנה: אמריקאית שבה המסיחים הם טעויות נפוצות של תלמידים, שאלת "סמנו את כל הנכונות" (multi), או סדרה של 2–4 טענות "נכון / לא נכון" (kind: "truefalse") שמכסות את הרעיון המרכזי. בשאלת הוכחה – שאל על השלבים: איזה משפט מצדיק צעד, מה נובע ממה, איזו טענה שגויה.`,
@@ -3360,7 +3499,7 @@ function parseAIQuestions(raw){
   const fixes = x0 => { const x = fixSlashes(x0); return [ x, x.replace(/,\s*([}\]])/g, "$1"),
     x.replace(/[“”„]/g, '"').replace(/[‘’]/g, "'").replace(/,\s*([}\]])/g, "$1"),
     x.replace(/"(?:[^"\\]|\\.)*"/g, m => m.replace(/\r?\n/g, "\\n")).replace(/,\s*([}\]])/g, "$1"), x0 ]; };
-  const hasQ = d => Array.isArray(d) || (d && typeof d === "object" && (Array.isArray(d.questions) || d.prompt));
+  const hasQ = d => !!findQArr(d);
   let data, err;
   for(const c of [whole, ...spans.filter(x => x !== whole).reverse()]){
     for(const x of fixes(c)){ try{ const d = JSON.parse(x); if(hasQ(d)){ data = d; break; } }catch(e){ err = err || e; } }
@@ -3372,14 +3511,98 @@ function parseAIQuestions(raw){
     const cut = !/[}\]]\s*$/.test(String(raw).replace(/```\s*$/,"").trim()) ? " נראה שהתשובה נקטעה – ודאו שהעתקתם עד הסוף." : "";
     throw new Error("ה-JSON לא תקין" + near + "." + cut + " נסו לנקות את התיבה ולהדביק שוב, או לבקש מה-AI: \"תחזיר שוב רק JSON תקין בפורמט AlfaMath\"");
   }
-  const arr = Array.isArray(data) ? data : (data.questions || data.items);
+  const arr = findQArr(data);
   if(!Array.isArray(arr) || !arr.length) throw new Error("לא נמצאו שאלות");
   // the site shows inline math only: "$$" (a common AI slip, e.g. "$${p}$") becomes "$"
   const one$ = v => typeof v === "string" ? v.replace(/\${2,}/g, "$") : v;
-  arr.forEach(x => { if(!x || typeof x !== "object") return; for(const k of ["prompt","hint","solution"]) x[k] = one$(x[k]); if(Array.isArray(x.choices)) x.choices = x.choices.map(one$); });
-  const out = arr.map((x, i) => { try{ const q = normalizeQ(x); return { q, err:null }; }catch(e){ return { q:null, err:`שאלה ${i+1}: ${e.message}` }; } });
+  const out = arr.map((x0, i) => { let x = null; try{ x = coerceQ(x0); for(const k of ["prompt","hint","solution"]) x[k] = one$(x[k]); if(Array.isArray(x.choices)) x.choices = x.choices.map(one$);
+      const q = normalizeQ(x); return { q, err:null }; }
+    catch(e){ return { q:null, err:`שאלה ${i+1}: ${e.message}`, prompt: x?.prompt || qText(x0), raw: typeof x0 === "string" ? x0.slice(0, 200) : JSON.stringify(x0)?.slice(0, 200) }; } });
   out.note = !Array.isArray(data) && typeof data.note === "string" ? data.note.trim().slice(0, 400) : "";
+  out.title = !Array.isArray(data) ? String(data.title || data.name || data.worksheet || data.topic || data.כותרת || "").trim().slice(0, 80) : "";
   return out;
+}
+/* where the questions are: a bare array, {questions:[…]}, {quiz:{items:[…]}}, or one question alone */
+const QWORDS = ["prompt","question","q","text","stem","שאלה","question_text","questionText"];
+function findQArr(d, depth = 0){
+  if(Array.isArray(d)) return d.length && d.some(x => x && typeof x === "object") ? d : null;
+  if(!d || typeof d !== "object" || depth > 3) return null;
+  for(const k of ["questions","items","שאלות","exercises","problems","tasks","data","quiz","worksheet"]) { const r = findQArr(d[k], depth + 1); if(r) return r; }
+  if(QWORDS.some(k => typeof d[k] === "string" && d[k].trim())) return [d];
+  for(const v of Object.values(d)){ const r = findQArr(v, depth + 1); if(r) return r; }
+  return null;
+}
+const qText = x => { if(!x || typeof x !== "object") return typeof x === "string" ? x : ""; for(const k of [...QWORDS, "title"]) if(typeof x[k] === "string" && x[k].trim()) return x[k].trim(); return ""; };
+/* "80", "-2.5", "3/4", "x = 12", "80 קמ\"ש", "$12$" -> a number (and maybe its unit) */
+function numOf(v){
+  if(typeof v === "number") return isFinite(v) ? { v } : null;
+  if(typeof v !== "string") return null;
+  let t = v.replace(/\$/g, "").replace(/[\u200e\u200f]/g, "").trim().replace(/^[a-zA-Zא-ת]{1,3}\s*=\s*/, "").replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/−/g, "-");
+  const m = t.match(/^(-?\d+(?:\.\d+)?)(?:\s*\/\s*(\d+(?:\.\d+)?))?\s*(.*)$/); if(!m) return null;
+  const rest = m[3].trim(); if(rest && (/\d/.test(rest) || rest.length > 12)) return null;
+  const n = m[2] ? +m[1] / +m[2] : +m[1]; if(!isFinite(n)) return null;
+  return { v: m[2] ? Math.round(n * 1e6) / 1e6 : n, unit: rest };
+}
+/* ChatGPT writes questions in many shapes. Map them onto the site's format and decide the kind from the content. */
+function coerceQ(x0){
+  if(!x0 || typeof x0 !== "object" || Array.isArray(x0)) throw new Error("לא זוהה מבנה של שאלה");
+  const pick = (...ks) => { for(const k of ks) if(x0[k] != null && x0[k] !== "") return x0[k]; };
+  const x = { ...x0 };
+  const pr = pick("prompt","question","q","text","stem","body","שאלה","question_text","questionText","title");
+  if(typeof pr !== "string" || !pr.trim()) throw new Error("לא נמצא נוסח של שאלה");
+  x.prompt = pr.trim();
+  x.solution = pick("solution","explanation","worked_solution","פתרון","הסבר") ?? null; if(x.solution != null && typeof x.solution !== "string") x.solution = Array.isArray(x.solution) ? x.solution.join("\n") : null;
+  x.hint = pick("hint","רמז") ?? null; x.topic = pick("topic","subtopic","נושא") ?? null;
+  const type = String(pick("kind","type","question_type","questionType","format","סוג") ?? "").toLowerCase().trim().replace(/[\s-]+/g, "_");
+  const T = { number:"number", numeric:"number", numerical:"number", calculation:"number", calc:"number", מספרית:"number", מספר:"number",
+    choice:"choice", multiple_choice:"choice", mcq:"choice", american:"choice", single_choice:"choice", radio:"choice", אמריקאית:"choice",
+    multi:"multi", multiple:"multi", multi_select:"multi", multiple_select:"multi", multiple_answer:"multi", multiple_answers:"multi", checkbox:"multi", checkboxes:"multi", multichoice:"multi",
+    text:"text", open:"text", short:"text", short_answer:"text", word:"text", string:"text", fill:"text", fill_in:"text", fill_in_the_blank:"text", טקסט:"text", פתוחה:"text",
+    truefalse:"truefalse", true_false:"truefalse", tf:"truefalse", boolean:"truefalse", נכון_לא_נכון:"truefalse" };
+  let kind = T[type] || null;
+  let ch = pick("choices","options","alternatives","answer_options","answerOptions","אפשרויות","distractors_and_answer");
+  let ans = pick("answer","correct","correct_answer","correctAnswer","right_answer","correct_option","correctOption","correct_index","correctIndex","result","final_answer","תשובה","תשובה_נכונה");
+  if(ch == null && Array.isArray(x0.answers) && x0.answers.length > 1 && !x0.answers.every(a => numOf(a))) ch = x0.answers; else if(ans == null && x0.answers != null) ans = x0.answers;
+  if(ch && !Array.isArray(ch) && typeof ch === "object"){ const ks = Object.keys(ch); if(typeof ans === "string" && ks.includes(ans.trim())) ans = ks.indexOf(ans.trim()); ch = Object.values(ch); }
+  if(Array.isArray(ch)){
+    if(ch.every(c => c && typeof c === "object")){ const corr = ch.map((c,j) => c.correct || c.is_correct || c.isCorrect || c.נכון ? j : -1).filter(j => j >= 0);
+      ch = ch.map(c => String(c.text ?? c.label ?? c.value ?? c.option ?? c.answer ?? "")); if(ans == null && corr.length) ans = corr.length > 1 ? { indices:corr } : { index:corr[0] }; }
+    ch = ch.map(c => String(c).replace(/^\s*(?:\(?[א-י]\)?|\(?[A-Ja-j]\)?|\d{1,2})\s*[.)\]:]\s+/, "").trim());
+    if(ch.length < 2) ch = null;
+  } else ch = null;
+  if(kind === "truefalse" && !ch) return { ...x, kind, answer: ans && typeof ans === "object" ? ans.value : ans };
+  if(ch){
+    const norm = v => String(v).replace(/\$/g, "").trim().toLowerCase();
+    const letter = v => { const t = String(v).trim().replace(/^\(?(.)\)?[.)]?$/, "$1"); const i = "abcdefghij".indexOf(t.toLowerCase()); if(t.length === 1 && i >= 0) return i; const h = "אבגדהוזחטי".indexOf(t); return t.length === 1 ? h : -1; };
+    const toIdx = v => { if(v == null) return -1;
+      const byText = ch.findIndex(c => norm(c) === norm(v)); if(byText >= 0) return byText;
+      if(typeof v === "number" || /^\d+$/.test(String(v).trim())){ const n = +v; return Number.isInteger(n) && n >= 0 && n < ch.length ? n : -1; }
+      const l = letter(v); if(l >= 0 && l < ch.length) return l;
+      const stripped = String(v).replace(/^\s*(?:\(?[א-י]\)?|\(?[A-Ja-j]\)?|\d{1,2})\s*[.)\]:]\s+/, ""); const t2 = ch.findIndex(c => norm(c) === norm(stripped)); return t2; };
+    let idx;
+    if(ans && typeof ans === "object" && !Array.isArray(ans) && (ans.indices != null || ans.index != null)){ const raw = ans.indices ?? ans.index; idx = (Array.isArray(raw) ? raw : [raw]).map(Number).filter(j => Number.isInteger(j) && j >= 0 && j < ch.length); }
+    else { let a = ans && typeof ans === "object" && !Array.isArray(ans) ? (ans.value ?? ans.text ?? ans.answer) : ans;
+      const list = Array.isArray(a) ? a : (kind === "multi" && typeof a === "string" && /[,،]/.test(a) ? a.split(/[,،]/) : [a]);
+      idx = list.map(toIdx); if(idx.some(j => j < 0)) idx = []; }
+    idx = [...new Set(idx)];
+    if(!idx.length) throw new Error("לא זוהתה התשובה הנכונה מבין האפשרויות");
+    if(kind === "multi" || idx.length > 1) return { ...x, kind:"multi", choices:ch, answer:{ indices:idx.sort((a,b)=>a-b), show_count: ans?.show_count !== false } };
+    return { ...x, kind:"choice", choices:ch, answer:{ index:idx[0] } };
+  }
+  let a = ans;
+  if(a && typeof a === "object" && !Array.isArray(a)){
+    if(a.formula != null) return { ...x, kind:"number", answer:a };
+    if(a.value != null){ const n = numOf(a.value); if(n) return { ...x, kind:"number", answer:{ ...a, value:n.v, unit: a.unit ?? x0.unit ?? n.unit ?? "" } }; a = a.value; }
+    else if(Array.isArray(a.accepted)) return { ...x, kind:"text", answer:{ accepted:a.accepted.map(String) } };
+    else a = a.text ?? a.answer;
+  }
+  if(Array.isArray(a)){ if(a.length === 1) a = a[0]; else return { ...x, kind:"text", answer:{ accepted:a.map(v => String(v).trim()).filter(Boolean) } }; }
+  if(a == null || String(a).trim() === "") throw new Error("חסרה תשובה נכונה");
+  const n = numOf(a);
+  if(n && kind !== "text") return { ...x, kind:"number", answer:{ value:n.v, unit: x0.unit ?? n.unit ?? "" } };
+  if(kind === "number") throw new Error(`התשובה "${String(a).slice(0, 24)}" אינה מספר`);
+  if(String(a).length > 60) throw new Error("התשובה ארוכה מדי לבדיקה אוטומטית (שאלה פתוחה)");
+  return { ...x, kind:"text", answer:{ accepted:[String(a).replace(/\$/g, "").trim()] } };
 }
 function aiAnswerText(q){
   if(q.kind==="number") return q.answer.formula ? `נוסחה: ${q.answer.formula}${q.answer.unit?" "+q.answer.unit:""}` : `${q.answer.value}${q.answer.unit?" "+q.answer.unit:""}`;
@@ -3633,12 +3856,90 @@ function openAIGenerator(onAdd, meta, back, host){
     back: () => { if(gcur === 0) return false; gto(gcur-1); return true; },
     next: () => { if(gcur < 3) return gnext(gcur); const n = parsed.filter(p=>p.q && p.on!==false).length; if(n) return $d("#g_add").click(); if(gIn.value.trim()) return $d("#g_read").click(); $d("#g_paste").click(); } };
 }
-/* mode: undefined = the full toolbar (a published task); "ai" | "manual" | "bank" = one way of building, inside the step-by-step builder */
+/* ---------- JSON import: paste or upload whatever ChatGPT returned; count and kinds are read from the content ---------- */
+const jsonPrompt = () => aiPrompt({ source:"own", open:"convert", figures:true, params:false, college:false }) + "\n\nהבקשה שלי: ";
+const blankQ = prompt => ({ id:uuid(), assignment_id:A?.id, prompt:String(prompt||""), kind:"number", choices:null, answer:{ value:"" }, points:1, figure:null, topic:null, hint:null, hint_penalty:0, solution:null, params:null, _new:true });
+function jsonPanel(host, o = {}){
+  host.innerHTML = `<div class="jsonp">
+    <div class="jtools"><button type="button" class="light sm" id="j_cp">העתקת פרומפט ל-ChatGPT</button><label class="btn light sm" style="cursor:pointer">העלאת קובץ<input type="file" id="j_file" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="light sm" id="j_paste">הדבקה מהלוח</button></div>
+    <p class="tiny muted" style="margin:8px 0 0">הפרומפט מסביר ל-ChatGPT את הפורמט של האתר. מדביקים אותו שם, וכותבים בסופו מה צריך. אפשר גם להדביק JSON שכבר יש לכם, בכל מבנה.</p>
+    <textarea id="j_in" dir="auto" placeholder="מדביקים כאן את התשובה של ChatGPT, כולל הטקסט שמסביב. השאלות, הכמות והסוג של כל שאלה מזוהים לבד." style="min-height:130px;font-size:16px;margin-top:10px"></textarea>
+    <div class="row" style="margin-top:8px;gap:8px"><button type="button" class="primary" id="j_read">קריאת השאלות</button><button type="button" class="ghost sm" id="j_clr" hidden>ניקוי</button></div>
+    <p class="err" id="j_err" style="margin:8px 0 0"></p><div id="j_prev"></div>
+    ${o.addable ? `<div class="row" style="margin-top:10px" id="j_addrow" hidden><span class="grow"></span><button type="button" class="primary" id="j_add">הוספה</button></div>` : ""}</div>`;
+  const $j = sel => $(sel, host), st = { items:[], title:"", note:"" };
+  const KL = { number:"מספרית", choice:"אמריקאית", multi:"כמה תשובות נכונות", text:"תשובה במילים" };
+  const ok = () => st.items.filter(x => x.q), fixes = () => st.items.filter(x => !x.q && x.fix);
+  const draw = () => {
+    const good = ok(), bad = st.items.filter(x => !x.q), cnt = k => good.filter(x => x.q.kind === k).length;
+    $j("#j_clr").hidden = !$j("#j_in").value.trim();
+    $j("#j_prev").innerHTML = !st.items.length ? "" : `
+      ${st.note ? `<div class="info small" style="margin-top:12px"><b>הערה מה-AI:</b> ${esc(st.note)}</div>` : ""}
+      <div class="jsum"><b>${good.length ? `זוהו ${good.length} שאלות` : "לא זוהו שאלות תקינות"}</b>${Object.keys(KL).filter(k => cnt(k)).map(k => `<span class="chip">${cnt(k)} ${KL[k]}</span>`).join("")}${bad.length ? `<span class="chip bad">${bad.length} לא זוהו</span>` : ""}</div>
+      ${bad.length ? `<p class="small" style="margin:6px 0 0;color:var(--bad)">שאלות שמסומנות באדום לא ייכנסו, אלא אם תבחרו "השלמה ידנית": השאלה תיכנס בלי תשובה, ותשלימו אותה בעורך.</p>` : ""}
+      ${st.items.map((x, i) => x.q ? `<div class="jq"><span class="qn">${good.indexOf(x) + 1}</span><div class="grow" style="min-width:0">
+          <span class="chip" style="margin-bottom:6px">${KL[x.q.kind]}</span><div class="prompt">${esc(x.q.prompt)}</div>${figHtml(x.q.figure)}
+          ${x.q.choices ? `<div class="small" style="margin-top:6px">${x.q.choices.map((c, j) => { const r = x.q.kind === "multi" ? (x.q.answer.indices || []).includes(j) : j === x.q.answer.index; return `<div style="padding:2px 0${r ? ";color:var(--ok);font-weight:800" : ""}">${HEB[j]}. <span class="prompt">${esc(c)}</span>${r ? " ✓" : ""}</div>`; }).join("")}</div>`
+            : `<div class="small" style="margin-top:6px"><span class="chip ok">תשובה</span> <bdi>${esc(aiAnswerText(x.q))}</bdi></div>`}</div>
+          <button type="button" class="ghost sm" data-rm="${i}" aria-label="הסרת שאלה ${good.indexOf(x) + 1}">הסרה</button></div>`
+        : `<div class="jq bad ${x.fix ? "fixing" : ""}"><span class="qn">!</span><div class="grow" style="min-width:0"><b class="small">${esc(x.err)}</b>
+          ${x.prompt ? `<div class="prompt small" style="margin-top:4px">${esc(x.prompt)}</div>` : `<code class="jraw">${esc(x.raw || "")}</code>`}
+          ${x.prompt ? `<div style="margin-top:8px"><button type="button" class="${x.fix ? "primary" : "light"} sm" data-fix="${i}">${x.fix ? "✓ תיכנס להשלמה ידנית" : "השלמה ידנית"}</button></div>` : ""}</div>
+          <button type="button" class="ghost sm" data-rm="${i}">הסרה</button></div>`).join("")}`;
+    math($j("#j_prev"));
+    $$("[data-rm]", host).forEach(b => b.onclick = () => { st.items.splice(+b.dataset.rm, 1); draw(); });
+    $$("[data-fix]", host).forEach(b => b.onclick = () => { const x = st.items[+b.dataset.fix]; x.fix = !x.fix; draw(); });
+    const n = good.length + fixes().length;
+    if(o.addable){ $j("#j_addrow").hidden = !n; $j("#j_add").textContent = n === 1 ? "הוספת השאלה למשימה" : `הוספת ${n} שאלות למשימה`; }
+    o.onChange?.();
+  };
+  const read = () => { $j("#j_err").textContent = "";
+    try{ const r = parseAIQuestions($j("#j_in").value); st.items = [...r]; st.title = r.title || ""; st.note = r.note || ""; }
+    catch(e){ st.items = []; $j("#j_err").textContent = e.message; try{ sb.from("hw_ai_import_errors").insert({ err:String(e.message).slice(0,500), sample:String($j("#j_in").value).slice(0,6000) }).then(()=>{}, ()=>{}); }catch(_){} }
+    draw(); if(st.items.length) $j("#j_prev").scrollIntoView({ behavior:"smooth", block:"start" }); };
+  $j("#j_read").onclick = read;
+  $j("#j_in").addEventListener("input", () => { $j("#j_clr").hidden = !$j("#j_in").value.trim(); });
+  $j("#j_clr").onclick = () => { $j("#j_in").value = ""; st.items = []; $j("#j_err").textContent = ""; draw(); $j("#j_in").focus(); };
+  $j("#j_cp").onclick = () => { if(A?.id) try{ localStorage.setItem("hw-ai-ctx", JSON.stringify({ aid:A.id, t:Date.now() })); }catch(_){}
+    copy(jsonPrompt(), "הפרומפט הועתק. הדביקו ב-ChatGPT, כתבו בסוף מה צריך, והחזירו לכאן את התשובה"); };
+  $j("#j_paste").onclick = async () => { try{ const t = await navigator.clipboard.readText(); if(!t.trim()) return toast("הלוח ריק. העתיקו קודם את התשובה של ChatGPT"); $j("#j_in").value = t; read(); }catch(_){ toast("הדפדפן לא איפשר לקרוא מהלוח. הדביקו בתיבה"); $j("#j_in").focus(); } };
+  $j("#j_file").onchange = async e => { const f = e.target.files?.[0]; if(!f) return; if(f.size > 2e6) return toast("הקובץ גדול מדי"); $j("#j_in").value = await f.text(); e.target.value = ""; read(); };
+  const ctl = { st, ok, fixes, take: () => ok().map(x => x.q), reset: () => { $j("#j_in").value = ""; st.items = []; draw(); } };
+  if(o.addable) $j("#j_add").onclick = () => { const qs = ctl.take(), fx = fixes().map(x => blankQ(x.prompt)); ctl.reset(); o.onAdd([...qs, ...fx], fx.length); };
+  return ctl;
+}
+/* from "my repository": paste → check → saved as a private draft (no class, nothing sent) */
+async function importJson(folderId){
+  const d = sheet(`<h2>ייבוא שאלות מ-JSON</h2><p class="muted small" style="margin:0 0 12px">הדף נשמר כטיוטה פרטית. לא צריך לבחור כמות או סוג שאלות, הכול מזוהה מהתוכן. שום דבר לא נשלח לתלמידים.</p>
+    <div id="jh"></div>
+    <div id="ji_meta" hidden style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px"><label class="f" for="ji_t">שם הדף</label><input id="ji_t" type="text" maxlength="120" style="font-size:16px"><label class="f" for="ji_f">תיקייה</label><select id="ji_f"><option value="${esc(folderId||"")}">טוען…</option></select></div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="light" id="ji_x">ביטול</button><button type="button" class="primary" id="ji_go" disabled>שמירה כטיוטה</button></div>`, true);
+  let titled = false;
+  const ctl = jsonPanel($("#jh", d), { onChange: () => { const n = ctl ? ctl.ok().length + ctl.fixes().length : 0; $("#ji_meta", d).hidden = !n; $("#ji_go", d).disabled = !n; $("#ji_go", d).textContent = n === 1 ? "שמירת שאלה אחת כטיוטה" : n ? `שמירת ${n} שאלות כטיוטה` : "שמירה כטיוטה";
+    if(n && !titled){ titled = true; const t = $("#ji_t", d); if(!t.value) t.value = ctl.st.title || `דף עבודה ${new Date().toLocaleDateString("he-IL", { day:"numeric", month:"numeric" })}`; } } });
+  fillFolderSelect($("#ji_f", d), folderId || null);
+  $("#ji_x", d).onclick = () => d.close();
+  $("#ji_go", d).onclick = async () => {
+    const qs = ctl.take(), fx = ctl.fixes().map(x => x.prompt), b = $("#ji_go", d); if(!qs.length && !fx.length) return;
+    b.disabled = true; b.textContent = "שומר…";
+    const fold = folderOf($("#ji_f", d));
+    const { data:a, error } = await sb.from("hw_assignments").insert({ title:$("#ji_t", d).value.trim() || "דף עבודה", is_open:false, mode:"homework", show_results:true, ...modeDefaults("homework"), folder_id: fold === undefined ? (folderId || null) : fold }).select("id,folder_id").single();
+    if(error){ b.disabled = false; b.textContent = "שמירה כטיוטה"; return toast(error.message); }
+    if(qs.length){ const r = await sb.from("hw_questions").insert(qs.map((q, i) => ({ assignment_id:a.id, position:i+1, prompt:q.prompt, kind:q.kind, choices:q.choices, answer:q.answer, points:q.points, figure:q.figure||null, topic:q.topic||null, hint:q.hint||null, hint_penalty:q.hint_penalty||0, solution:q.solution||null, params:q.kind==="number" && q.answer.formula ? q.params : null })));
+      if(r.error){ await sb.from("hw_assignments").delete().eq("id", a.id); b.disabled = false; b.textContent = "שמירה כטיוטה"; return toast("השמירה נכשלה: " + r.error.message); } }
+    try{ sessionStorage.setItem("hw-wiz-m-" + a.id, "json"); sessionStorage.setItem("hw-wiz-" + a.id, fx.length ? "2" : "4"); if(fx.length) sessionStorage.setItem("hw-json-fix-" + a.id, JSON.stringify(fx)); }catch(_){}
+    if(a.folder_id){ window.AVIEW = "mine"; (window.FOPEN || (window.FOPEN = new Set())).add(a.folder_id); }
+    d.close(); toast(fx.length ? `נשמר כטיוטה. השלימו תשובה ל-${fx.length} שאלות` : `נשמרו ${qs.length} שאלות כטיוטה`);
+    go("#/teacher/a/" + a.id + (fx.length ? "?tab=questions" : ""));
+  };
+}
+/* mode: undefined = the full toolbar (a published task); "ai" | "json" | "manual" | "bank" = one way of building, inside the step-by-step builder */
 function tabQuestions(mode){
   const el = $("#tab"), toBank = "store('hw-copy-target', A.id); go('#/teacher?tab=b')";
   const bar = !mode ? `<div class="qadd"><button class="primary" id="imp">בנייה עם AI</button><button class="light" id="add">בנייה ידנית</button><button class="light" onclick="${toBank}">מהמאגר</button></div>`
     : mode === "ai" ? `<div class="qbar" id="qbar"><button class="light" id="imp">+ עוד שאלות עם AI</button></div>`
     : mode === "manual" ? `<div class="qbar" id="qbar"><button class="light" id="add">+ הוספת שאלה</button></div>`
+    : mode === "json" ? `<div class="qbar" id="qbar" ${Q.length ? "" : "hidden"}><button class="light" id="jmore">+ ייבוא שאלות נוספות</button></div>`
     : `<div class="qbar" id="qbar">${Q.length ? "" : `<p class="muted" style="margin:0 0 10px">במאגר יש שאלות מוכנות של מורים, לפי נושא וכיתה. בוחרים שאלות, והן מתווספות למשימה הזאת.</p>`}<button class="${Q.length?"light":"primary"}" onclick="${toBank}">${Q.length ? "+ עוד שאלות מהמאגר" : "פתיחת המאגר"}</button></div>`;
   el.innerHTML = `
     ${bar}
@@ -3649,6 +3950,8 @@ function tabQuestions(mode){
   const markDirty = () => setDirty(true);
   if(dirty) setDirty(true);
   const topics = () => [...new Set(Q.map(q=>q.topic).filter(Boolean))];
+  /* questions an import couldn't read, kept for the teacher to complete here */
+  try{ const fx = JSON.parse(sessionStorage.getItem("hw-json-fix-" + A.id) || "null"); if(Array.isArray(fx) && fx.length){ sessionStorage.removeItem("hw-json-fix-" + A.id); fx.forEach(p => Q.push(blankQ(p))); dirty = true; setTimeout(() => { toast(`השלימו תשובה ל-${fx.length} שאלות שלא זוהו, ולחצו שמירה`); $$(".qedit")[Q.length - fx.length]?.scrollIntoView({ behavior:"smooth", block:"start" }); }, 300); } }catch(_){}
   const draw = () => {
     const qs = $(".qsave"); if(qs) qs.hidden = !Q.length;
     $("#qlist").innerHTML = (Q.length ? Q.map((q,i)=>qEditor(q,i)).join("") : "") + `<datalist id="topics">${topics().map(t=>`<option value="${esc(t)}">`).join("")}</datalist>`;
@@ -3666,8 +3969,17 @@ function tabQuestions(mode){
     const host = $("#aihost"); host._onchange = () => window.WIZBAR?.();
     window.AICTL?.el.addEventListener("close", () => { window.AICTL = null; const q2 = $("#qbar"); if(q2) q2.hidden = false; window.WIZBAR?.(); });
     window.WIZBAR?.(); };
+  if(mode === "json"){
+    const open = () => { $("#qbar").hidden = true; jsonPanel($("#aihost"), { addable:true, onAdd: (qs, nfix) => { const have = new Set(Q.map(qKey)); const fresh = qs.filter(q => q.prompt && q.answer?.value === "" ? true : (k => !have.has(k) && have.add(k))(qKey(q)));
+        fresh.forEach(q => { q.assignment_id = A.id; }); Q.push(...fresh); $("#aihost").innerHTML = ""; $("#qbar").hidden = false; draw(); if(fresh.length) markDirty();
+        toast(fresh.length ? `נוספו ${fresh.length} שאלות${nfix ? `. השלימו תשובה ל-${nfix} שאלות` : ""}. בדקו ולחצו ${window.WIZBAR ? "המשך" : "שמירה"}` : "כל השאלות כבר נמצאות במשימה"); } });
+      window.WIZBAR?.(); };
+    $("#jmore").onclick = () => { open(); $("#aihost").scrollIntoView({ behavior:"smooth", block:"start" }); };
+    if(!Q.length) open();
+  }
   let reo = null; try{ reo = sessionStorage.getItem("hw-ai-reopen"); sessionStorage.removeItem("hw-ai-reopen"); }catch(_){}
-  if(reo) setTimeout(() => $("#imp")?.onclick(null, true), 200);
+  if(reo && mode === "json") setTimeout(() => { if($("#jmore") && !$("#j_in")) $("#jmore").click(); $("#j_in")?.focus(); }, 200);
+  else if(reo) setTimeout(() => $("#imp")?.onclick(null, true), 200);
   else if(mode === "ai" && !Q.length) $("#imp").onclick();
   else if(mode === "manual" && !Q.length) $("#add").onclick();
   $("#qlist").addEventListener("input", e => {
@@ -3772,7 +4084,7 @@ function normalizeQ(x){
     answer = { indices: ind, show_count: answer.show_count !== false };
   }
   else { if(typeof answer === "string") answer = { accepted:[answer] }; answer = { accepted: (answer.accepted||[]).map(String) }; }
-  return { id:uuid(), assignment_id:A.id, prompt:String(x.prompt||""), kind, choices: kind==="choice"||kind==="multi" ? (x.choices||[]).map(String) : null, answer, points: Number(x.points ?? 1),
+  return { id:uuid(), assignment_id:A?.id, prompt:String(x.prompt||""), kind, choices: kind==="choice"||kind==="multi" ? (x.choices||[]).map(String) : null, answer, points: Number(x.points ?? 1),
     figure: (typeof x.figure==="string" && /^\s*<svg/i.test(x.figure)) ? x.figure : null, topic:x.topic||null, hint:x.hint||null, hint_penalty:Number(x.hint_penalty||0), solution:x.solution||null, params:normParams(x.params), _new:true };
 }
 function qEditor(q,i){
@@ -3846,8 +4158,9 @@ function tabSettings(part){
     <label class="f" for="s_title">שם המשימה</label><input id="s_title" type="text" value="${esc(A.title)}">
     <label class="f">סוג</label><div class="seg" id="s_mode"><button data-m="homework">שיעורי בית</button><button data-m="exam">מבחן</button><button data-m="practice">תרגול חופשי</button></div>
     <p class="muted tiny" id="s_mode_d" style="margin:6px 0 0"></p>
-    <label class="f">כיתות</label>
+    <label class="f">כיתות ${aState(A)==="draft" || A._new ? `<span class="muted">לא חובה עכשיו. בלי כיתה זה דף עבודה פרטי, ושולחים לכיתה בסוף</span>` : ""}</label>
     ${CL.length ? CL.map(c=>`<label class="chk" style="margin:6px 0"><input type="checkbox" class="s_cls" value="${c.id}" ${ACL.includes(c.id)?"checked":""}><span>${esc(c.name)}</span></label>`).join("") : `<p class="muted small">אין עדיין כיתות.</p>`}
+    <label class="f" for="s_fold">תיקייה ב"המאגר שלי" <span class="muted">לא חובה, רק אתם רואים</span></label><select id="s_fold"><option value="${esc(A.folder_id||"")}">טוען…</option></select>
     <label class="f" for="s_desc">הוראות לתלמידים <span class="muted">לא חובה</span></label><textarea id="s_desc">${esc(A.description||"")}</textarea>
     </div><div data-part="settings">
     <div class="grid2" style="gap:0 16px">
@@ -3868,13 +4181,14 @@ function tabSettings(part){
   const desc = { homework:"הגשה עם ציון שנכנס לממוצע.", exam:"עם שעון. השעון מתחיל כשהתלמיד לוחץ התחלה, ובסוף הזמן התשובות נשלחות לבד.", practice:"בלי ציון בממוצע, בלי הגבלת ניסיונות, ותמיד מראה תשובות." };
   const drawMode = () => { $$("#s_mode button").forEach(b=>b.classList.toggle("on", b.dataset.m===mode)); $("#s_mode_d").textContent = desc[mode]; $("#s_tl_w").style.display = mode==="exam" ? "" : "none"; };
   $$("#s_mode button").forEach(b => b.onclick = () => { mode = b.dataset.m; if(mode==="exam" && !$("#s_tl").value) $("#s_tl").value = 45; drawMode(); });
-  drawMode();
+  drawMode(); fillFolderSelect($("#s_fold"), A.folder_id || null);
   if(part){ $$("[data-part]", el).forEach(x => x.hidden = x.dataset.part !== part); $("#s_saver").hidden = true; $("#s_more").hidden = true; if(part === "settings") $("#s_due_w").hidden = true; }
   const save = el._save = async (quiet) => {
     const iso = id => $(id).value ? new Date($(id).value).toISOString() : null;
     const upd = { title:$("#s_title").value.trim()||"משימה ללא שם", description:$("#s_desc").value, mode, opens_at:iso("#s_open"), due_at:iso("#s_due"),
       max_attempts: $("#s_att").value? +$("#s_att").value : null, weight:+$("#s_w").value, time_limit_min: mode==="exam" && $("#s_tl").value ? Math.max(1,+$("#s_tl").value) : null,
       shuffle:$("#s_shuf").checked, reroll:$("#s_reroll").checked, show_results:$("#s_show").checked };
+    const fold = folderOf($("#s_fold")); if(fold !== undefined) upd.folder_id = fold;
     const { error } = await sb.from("hw_assignments").update(upd).eq("id",A.id);
     if(error){ toast(error.message); return false; }
     const want = $$(".s_cls:checked").map(x=>x.value), add = want.filter(x=>!ACL.includes(x)), del = ACL.filter(x=>!want.includes(x));
@@ -3899,23 +4213,26 @@ async function deleteAssignment(){
   const { error } = await sb.from("hw_assignments").delete().eq("id",A.id); if(error) return toast(error.message); toast("המשימה נמחקה"); go("#/teacher?tab=a");
 }
 /* ---- printable worksheet ---- */
-async function teacherPrint(id){
+async function teacherPrint(idq){
   if(!(await requireTeacher())) return;
+  const [id, pq] = String(idq||"").split("?"), key0 = new URLSearchParams(pq||"").get("key") === "1";
   const [{data:a}, {data:qs}] = await Promise.all([ sb.from("hw_assignments").select("*").eq("id",id).single(), sb.from("hw_questions").select("*").eq("assignment_id",id).order("position") ]);
   if(!a) return;
   Q = qs || [];
   const draw = key => {
     app().innerHTML = `
-      <div class="noprint row" style="margin-bottom:12px">${backBtn("חזרה למשימה","#/teacher/a/"+id)}<span class="grow"></span><label class="chk" style="margin:0"><input type="checkbox" id="pk" ${key?"checked":""}><span>עם תשובות</span></label><button class="primary sm" onclick="print()">הדפסה</button></div>
+      <div class="noprint row" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">${backBtn("חזרה למשימה","#/teacher/a/"+id)}<span class="grow"></span><div class="seg" id="pk" style="margin:0;min-width:240px"><button type="button" data-k="0" class="${key?"":"on"}">דף לתלמידים</button><button type="button" data-k="1" class="${key?"on":""}">עם תשובות</button></div><button class="primary sm" onclick="print()">הדפסה / PDF</button></div>
       <div class="card"><div class="bd">
         <div class="row" style="border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:6px"><div class="grow"><h1 style="margin:0">${esc(a.title)}</h1>${a.description?`<div class="prompt small muted">${esc(a.description)}</div>`:""}</div><div class="small" style="text-align:left">שם: ____________<br>כיתה: ________</div></div>
         ${Q.map((q,i)=>{ const s = toStudentQ(q); return `<div class="q"><div class="qh"><span class="qn">${i+1}</span><div class="body"><div class="prompt">${esc(s.prompt)}</div>${figHtml(s.figure)}
-          ${q.kind==="choice"||q.kind==="multi" ? `<div style="margin-top:10px">${q.kind==="multi"?`<div class="small" style="font-weight:700">${q.answer?.show_count!==false?`סמנו ${(q.answer?.indices||[]).length} תשובות נכונות`:"סמנו את כל התשובות הנכונות"}</div>`:""}${q.choices.map((c,j)=>`<div style="padding:4px 0">${HEB[j]}. <span class="prompt">${esc(c)}</span></div>`).join("")}</div>` : `<div style="margin-top:14px;border-bottom:1px solid var(--ink);width:240px;height:28px"></div>`}
-          ${key?`<div class="tiny" style="margin-top:6px;color:var(--ok);font-weight:800">תשובה: <bdi>${esc(answerText(q))}</bdi></div>`:""}</div></div></div>`; }).join("")}
+          ${q.kind==="choice"||q.kind==="multi" ? `<div style="margin-top:10px">${q.kind==="multi"?`<div class="small" style="font-weight:700">${q.answer?.show_count!==false?`סמנו ${(q.answer?.indices||[]).length} תשובות נכונות`:"סמנו את כל התשובות הנכונות"}</div>`:""}${q.choices.map((c,j)=>`<div style="padding:4px 0">${HEB[j]}. <span class="prompt">${esc(c)}</span></div>`).join("")}</div>` : key ? "" : `<div style="margin-top:8px"><div class="ansline" style="border-bottom:1px solid var(--ink);height:34px"></div><div class="ansline" style="border-bottom:1px solid var(--ink);height:34px"></div><div class="small" style="margin-top:10px">תשובה: ____________</div></div>`}
+          ${key?`<div class="small" style="margin-top:8px;color:var(--ok);font-weight:800">תשובה: <bdi>${esc(answerText(q))}</bdi></div>${q.solution?`<div class="small prompt" style="margin-top:4px;white-space:pre-line">${esc(fillVals(q.solution, sampleVals(q.params)))}</div>`:""}`:""}</div></div></div>`; }).join("")}
       </div></div>`;
-    math(app()); $("#pk").onchange = e => draw(e.target.checked);
+    math(app()); $$("#pk button").forEach(b => b.onclick = () => { history.replaceState(null, "", "#/teacher/print/" + id + (b.dataset.k === "1" ? "?key=1" : "")); ROUTE_HASH = location.hash; draw(b.dataset.k === "1"); });
+    document.title = (key ? "תשובות – " : "") + a.title;
   };
-  draw(false);
+  { const t0 = document.title; addEventListener("hashchange", () => { document.title = t0; }, { once:true }); }
+  draw(key0);
 }
 
 /* ================= boot ================= */
