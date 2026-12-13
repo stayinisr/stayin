@@ -760,8 +760,28 @@
   .jq.bad .qn{background:var(--bad);color:#fff}
   .jq.fixing{border-style:dashed}
   .jraw{display:block;direction:ltr;text-align:left;font-size:12px;white-space:pre-wrap;word-break:break-all;color:var(--muted);margin-top:6px}
+  .jbanner{display:flex;align-items:center;gap:12px;padding:12px 16px;margin:0 0 14px;border:1px dashed var(--line-2);background:var(--soft)}
   .wsonly{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
   @media print{ .ansline{border-bottom:1px solid #000!important} }
+  /* scratch pad for working out an answer (students) */
+  .scrbtn{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:8px 12px;min-height:40px;background:transparent;border:1px solid var(--line-2);color:var(--ink-2);font-weight:700;font-size:14px;position:relative}
+  .scrbtn svg{width:18px;height:18px}
+  .scrbtn.has{border-color:var(--pri);color:var(--pri)}
+  .scrbtn.has::after{content:"";position:absolute;top:-4px;inset-inline-end:-4px;width:9px;height:9px;border-radius:50%;background:var(--pri)}
+  .scr{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;background:var(--card);height:100dvh;animation:scrin .22s ease-out}
+  @keyframes scrin{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion: reduce){ .scr{animation:none} }
+  .scrtop{display:flex;align-items:flex-start;gap:12px;padding:10px 14px;padding-top:max(10px, env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--bg)}
+  .scrq{flex:1;min-width:0;font-size:15px;line-height:1.5;max-height:4.6em;overflow:auto}
+  .scrq.open{max-height:40vh}
+  .scrwrap{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .scr canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair;
+    background-color:var(--card);background-image:linear-gradient(var(--line) 1px, transparent 1px),linear-gradient(90deg, var(--line) 1px, transparent 1px);background-size:28px 28px}
+  .scrtools{display:flex;align-items:center;gap:6px;padding:8px 10px;padding-bottom:max(8px, env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
+  .scrtools button{min-height:44px;min-width:44px;padding:0 12px;background:var(--card);border:1px solid var(--line-2);color:var(--ink);font-weight:700;display:inline-flex;align-items:center;gap:6px}
+  .scrtools button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  .scrtools button i{width:14px;height:14px;border-radius:50%;display:inline-block}
+  .scrtools .tip{font-size:12px;color:var(--muted);flex:1 1 140px;min-width:0}
   /* refined look: thin lines and soft shadows instead of thick ink frames and hard offset shadows */
   header{border-bottom:1px solid var(--line)}
   .tabs{border-bottom:1px solid var(--line)}
@@ -1858,8 +1878,73 @@ async function startForm(body, a){
   showForm(body, a);
 }
 let timerInt = null;
+/* ---------- scratch pad: a squared page to work out the answer, kept only on this device until the task is handed in ---------- */
+const scrKey = (a, qid) => `hw-scr-${a.id}-${a.attempts}-${qid}`;
+function openScratch(key, promptHtml, onClose){
+  const ov = document.createElement("div"); ov.className = "scr"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "דף טיוטה");
+  ov.innerHTML = `<div class="scrtop"><div class="scrq prompt" id="sc_q" title="הקישו כדי לראות את כל השאלה">${promptHtml}</div><button type="button" class="primary sm" id="sc_done">סיום</button></div>
+    <div class="scrwrap"><canvas aria-label="משטח כתיבה"></canvas></div>
+    <div class="scrtools"><button type="button" data-t="pen" class="on">עט</button><button type="button" data-t="blue"><i style="background:#1D4ED8"></i>כחול</button><button type="button" data-t="erase">מחק</button>
+      <span class="tip" id="sc_tip">כותבים בעט או באצבע. גלילה בשתי אצבעות.</span><button type="button" id="sc_undo" aria-label="ביטול הצעד האחרון">ביטול</button><button type="button" id="sc_clr">ניקוי</button></div>`;
+  document.body.appendChild(ov); math(ov);
+  const prevOv = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden";
+  const wrap = $(".scrwrap", ov), cv = $("canvas", ov), ctx = cv.getContext("2d"), UNIT = 1000;
+  let S = []; try{ S = store(key) || []; }catch(_){ S = []; }
+  let sc = 1, H = 0, tool = "pen";
+  const ink = () => getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#0F1E3D";
+  const maxY = () => S.reduce((m, st) => { for(let k = 1; k < st.p.length; k += 2) if(st.p[k] > m) m = st.p[k]; return m; }, 0);
+  const style = st => { ctx.globalCompositeOperation = st.e ? "destination-out" : "source-over"; ctx.strokeStyle = st.c ? "#1D4ED8" : ink(); ctx.lineWidth = st.w; ctx.lineCap = "round"; ctx.lineJoin = "round"; };
+  const drawStroke = st => { style(st); const p = st.p; ctx.beginPath(); ctx.moveTo(p[0], p[1]); if(p.length === 2) ctx.lineTo(p[0] + 0.01, p[1]); for(let k = 2; k < p.length; k += 2) ctx.lineTo(p[k], p[k+1]); ctx.stroke(); };
+  const redraw = () => { ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore(); S.forEach(drawStroke); ctx.globalCompositeOperation = "source-over"; };
+  const layout = () => { const r = wrap.getBoundingClientRect(); sc = r.width / UNIT;
+    H = Math.max(r.height * 2.5, (maxY() * sc) + r.height); const dpr = Math.min(devicePixelRatio || 1, 2.5);
+    cv.style.width = r.width + "px"; cv.style.height = H + "px"; cv.width = Math.round(r.width * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); redraw(); };
+  layout();
+  const ro = new ResizeObserver(() => layout()); ro.observe(wrap);
+  const save = () => { const t = JSON.stringify(S); if(t.length > 600000){ toast("הדף מלא. נקו חלק ממנו כדי להמשיך"); return; } try{ store(key, S.length ? S : null); }catch(_){} };
+  const tip = () => { const t = $("#sc_tip", ov); if(t && S.length) t.remove(); };
+  /* drawing: pen or one finger; two fingers scroll; once a pen is used, fingers only scroll (palm rest) */
+  const act = new Map(); let cur = null, pan = null, penSeen = false;
+  const pt = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / sc * 2) / 2, Math.round((e.clientY - r.top) / sc * 2) / 2]; };
+  const avgY = () => { const v = [...act.values()].filter(x => x.t === "touch"); return v.reduce((m, x) => m + x.y, 0) / (v.length || 1); };
+  cv.addEventListener("pointerdown", e => {
+    if(e.pointerType === "pen") penSeen = true;
+    act.set(e.pointerId, { y:e.clientY, t:e.pointerType }); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    const touches = [...act.values()].filter(v => v.t === "touch").length;
+    if(e.pointerType === "touch" && (penSeen || touches >= 2)){
+      if(cur && cur.t === "touch"){ S.pop(); cur = null; redraw(); }
+      pan = { y:avgY() }; return; }
+    if(pan || cur) return;
+    e.preventDefault();
+    const [x, y] = pt(e), st = { c: tool === "blue" ? 1 : 0, w: tool === "erase" ? 22 / sc : 2.6 / sc, p:[x, y] }; if(tool === "erase") st.e = 1;
+    st.w = Math.round(st.w * 10) / 10; S.push(st); cur = { id:e.pointerId, t:e.pointerType, st }; drawStroke(st);
+  });
+  cv.addEventListener("pointermove", e => {
+    const a0 = act.get(e.pointerId); if(a0) a0.y = e.clientY;
+    if(pan){ const y = avgY(); wrap.scrollTop -= (y - pan.y); pan.y = y; return; }
+    if(!cur || e.pointerId !== cur.id) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; const p = cur.st.p;
+    style(cur.st); ctx.beginPath(); ctx.moveTo(p[p.length-2], p[p.length-1]);
+    for(const ev of (evs.length ? evs : [e])){ const [x, y] = pt(ev); if(x === p[p.length-2] && y === p[p.length-1]) continue; p.push(x, y); ctx.lineTo(x, y); }
+    ctx.stroke(); ctx.globalCompositeOperation = "source-over";
+  });
+  const up = e => { act.delete(e.pointerId);
+    if(cur && e.pointerId === cur.id){ cur = null; save(); tip(); if(maxY() * sc > H - wrap.clientHeight * 0.6) layout(); }
+    if(pan && ![...act.values()].some(v => v.t === "touch")) pan = null; };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("lostpointercapture", e => { if(act.has(e.pointerId)) up(e); });
+  $$("[data-t]", ov).forEach(b => b.onclick = () => { tool = b.dataset.t; $$("[data-t]", ov).forEach(x => x.classList.toggle("on", x === b)); });
+  $("#sc_undo", ov).onclick = () => { if(!S.length) return; S.pop(); redraw(); save(); };
+  $("#sc_clr", ov).onclick = async () => { if(!S.length) return; if(!(await ask(`<h2>לנקות את הדף?</h2><p class="muted">כל מה שכתבתם בדף הטיוטה של השאלה הזו יימחק.</p>`, "ניקוי", "ביטול", true))) return; S = []; redraw(); save(); };
+  $("#sc_q", ov).onclick = () => $("#sc_q", ov).classList.toggle("open");
+  const close = () => { ro.disconnect(); save(); ov.remove(); document.documentElement.style.overflow = prevOv; removeEventListener("keydown", esc_); onClose?.(S.length > 0); };
+  const esc_ = e => { if(e.key === "Escape" && !$("#dlg")?.open) close(); };
+  addEventListener("keydown", esc_);
+  $("#sc_done", ov).onclick = close;
+}
 function showForm(body, a){
   clearInterval(timerInt);
+  try{ const pre = `hw-scr-${a.id}-`; Object.keys(localStorage).forEach(k => { if(k.startsWith(pre) && !k.startsWith(pre + a.attempts + "-")) localStorage.removeItem(k); }); }catch(_){}
   const dkey = "hw-draft-"+a.id+(a.reroll || a.next_new ? "-"+a.attempts : "");
   /* answers in progress: kept on the device and in the account, the newer one wins (so a student can start on the phone and finish on a computer) */
   if(a.draftFor === undefined) a.draftFor = a.attempts;
@@ -1871,6 +1956,7 @@ function showForm(body, a){
         <div class="q" data-id="${q.id}"><div class="qh"><span class="qn">${i+1}</span><div class="body">
           <div><span class="prompt">${esc(q.prompt)}</span>${q.points!=1?` <span class="pts">${q.points} נק׳</span>`:""}</div>
           ${figHtml(q.figure)}${answerInput(q, draft[q.id] ?? "", q.order)}
+          <button type="button" class="scrbtn ${store(scrKey(a, q.id)) ? "has" : ""}" data-scr="${q.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>דף טיוטה</span></button>
           ${q.has_hint ? (q.hint ? `<div class="hintbox"><b>רמז:</b> <span class="prompt">${esc(q.hint)}</span></div>` : `<button class="ghost sm hint" style="margin-top:10px;padding-inline:0">רמז${+q.hint_penalty?` (מוריד ${q.hint_penalty} נק׳)`:""}</button>`) : ""}
         </div></div></div>`).join("")}
     </div></div>
@@ -1903,6 +1989,8 @@ function showForm(body, a){
   const flush = () => { if(document.visibilityState === "hidden" && srvT){ clearTimeout(srvT); push(); } if(!body.isConnected) document.removeEventListener("visibilitychange", flush); };
   document.addEventListener("visibilitychange", flush);
   body.addEventListener("input", save); body.addEventListener("change", save);
+  $$(".scrbtn", body).forEach(b => b.onclick = () => { const q = a.questions.find(x => x.id === b.dataset.scr), i = a.questions.indexOf(q);
+    openScratch(scrKey(a, q.id), `<b>שאלה ${i+1}.</b> ${esc(q.prompt)}`, has => b.classList.toggle("has", has)); });
   $$(".hint", body).forEach(b => b.onclick = async () => {
     const qel = b.closest(".q"), q = a.questions.find(x=>x.id===qel.dataset.id);
     if(+q.hint_penalty && !(await ask(`<h2>לפתוח רמז?</h2><p class="muted">אם תענה נכון, השאלה תהיה שווה ${Math.max(0,q.points-q.hint_penalty)} נק׳ במקום ${q.points}.</p>`, "פתיחת רמז", "בלי רמז"))) return;
@@ -1916,6 +2004,7 @@ function showForm(body, a){
     let r; try{ r = await rpcS("hw_student_submit", { p_id:a.id, p_answers:ans }); }
     catch(e){ sending = false; $("#sub").disabled=false; $("#sub").textContent="הגשה"; $("#out").innerHTML=`<p class="err">${esc(errMsg(e))}</p>`; return; }
     clearInterval(timerInt); clearTimeout(srvT); srvT = null; store(dkey, null); store(dkey+"-t", null); HOME = null; a.draft = null;
+    a.questions.forEach(q => store(scrKey(a, q.id), null));
     a.attempts = r.attempt; a.started_at = null; a.solution_viewed = false; a.next_new = !!a.reroll; a.qAtt = a.reroll ? a.qAtt : null;
     if(auto) toast("הזמן נגמר. התשובות נשלחו");
     showReview(body, a, { score:r.score, max:r.max, results:r.results, answers:ans, at:new Date().toISOString() }, true);
@@ -2440,7 +2529,9 @@ function assignWizard(start){
     if(i !== 2 && window.AICTL) window.AICTL = null;
     const b = body(i);
     unsaved = false; b.oninput = b.onchange = () => { if(i === 0 || i === 3) unsaved = true; };
-    if(i === 0){ b.innerHTML = `<div id="tab"></div>`; tabSettings("details"); }
+    if(i === 0){ b.innerHTML = `${A._new ? `<div class="jbanner"><div class="grow"><b>יש לכם JSON מ-ChatGPT?</b><div class="muted small">הייבוא ממלא בבת אחת את הפרטים, ההגדרות והשאלות.</div></div><button type="button" class="light sm" id="wjson">ייבוא JSON</button></div>` : ""}<div id="tab"></div>`; tabSettings("details");
+      if($("#wjson")) $("#wjson").onclick = async () => { if($("#s_title")?.value.trim() && !(await ask(`<h2>לעבור לייבוא?</h2><p class="muted">מה שכתבתם כאן לא יישמר. הייבוא יוצר משימה חדשה מהקובץ.</p>`, "מעבר לייבוא", "ביטול"))) return;
+        $("#s_title").value = ""; unsaved = false; importJson(A.folder_id || ""); }; }
     if(i === 1){
       const IC_ = { ai:`<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>`, json:`<path d="M8 4H6.5A1.5 1.5 0 0 0 5 5.5v4L3.5 12 5 14.5v4A1.5 1.5 0 0 0 6.5 20H8"/><path d="M16 4h1.5A1.5 1.5 0 0 1 19 5.5v4l1.5 2.5-1.5 2.5v4a1.5 1.5 0 0 1-1.5 1.5H16"/>`, manual:`<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`, bank:`<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>` };
       const opt = (m, t, d) => `<button type="button" class="mopt ${method===m?"on":""}" role="radio" aria-checked="${method===m}" data-m="${m}"><span class="mic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${IC_[m]}</svg></span><span class="grow"><b>${t}</b><small>${d}</small></span><span class="mradio" aria-hidden="true"></span></button>`;
@@ -3432,7 +3523,8 @@ ${o.source==="sheet" || o.source==="own" ? "" : `אם הנושא לא נלמד �
 [חזרה ל-AlfaMath](https://alfamath.co.il/app#/ai-back)
 הפורמט:
 \`\`\`json
-{"alfamath": 1, "questions": [
+{"alfamath": 1, ${o.source==="own" ? `"assignment": {"title": "חזרה: משוואות", "instructions": "פתרו ורשמו תשובה סופית", "mode": "homework", "max_attempts": 2, "time_limit_min": null, "shuffle": false, "class": ""},
+ ` : ""}"questions": [
  {"kind": "number", "prompt": "רכב נוסע $120$ ק\\"מ ב-$1.5$ שעות. מה מהירותו הממוצעת?", "answer": {"value": 80, "unit": "קמ\\"ש"}, "topic": "מהירות", "hint": "מהירות = דרך חלקי זמן", "solution": "$v=\\\\frac{120}{1.5}=80$"},
  {"kind": "number", "prompt": "מלבן שאורכו {a} ס\\"מ ורוחבו {b} ס\\"מ. מה שטחו?", "params": {"a": [4, 12, 1], "b": [2, 9, 1]}, "answer": {"formula": "a*b", "unit": "סמ\\"ר"}, "topic": "שטחים", "solution": "שטח מלבן הוא אורך כפול רוחב.\\n$S={a}\\\\cdot{b}={=a*b}$ סמ\\"ר"},
  {"kind": "choice", "prompt": "איזה מהבאים הוא מספר ראשוני?", "choices": ["9", "15", "17", "21"], "answer": {"index": 2}, "topic": "מספרים"},
@@ -3441,7 +3533,8 @@ ${o.source==="sheet" || o.source==="own" ? "" : `אם הנושא לא נלמד �
 ]}
 \`\`\`
 
-כללי הפורמט:
+כללי הפורמט:${o.source==="own" ? `
+- assignment: פרטי המשימה. title שם קצר. instructions הוראות לתלמידים (או ""). mode: "homework" לשיעורי בית, "exam" למבחן, "practice" לתרגול חופשי. max_attempts מספר ניסיונות (null בלי הגבלה), time_limit_min דקות למבחן (null בלי הגבלת זמן), shuffle ערבוב סדר השאלות, class שם הכיתה כפי שכתבתי אותו (או ""). מה שציינתי בבקשה – השתמש בו. מה שלא ציינתי – בחר ערך סביר לסוג המשימה.` : ""}
 - kind: "number" לתשובה מספרית, "choice" לאמריקאית (תשובה אחת), "multi" לסימון כמה תשובות נכונות, "truefalse" לנכון / לא נכון, "text" למילה או מושג.
 - number: ב-value מספר בלבד (לא ביטוי, לא שבר כתוב, לא יחידות), יחידות ב-unit. מספר לא שלם עד 3 ספרות אחרי הנקודה. אפשר "tol_pct" לטווח מותר באחוזים (ברירת מחדל: מספר שלם מדויק, לא שלם 1%).
 - params (לא חובה): לכל משתנה [מינימום, מקסימום, קפיצה]. formula משתמשת בשמות המשתנים, ב-+ - * / ^ ובפונקציות sqrt, sin, cos, tan, radians, abs, round, pi. בחר טווחים שלא יוצאת בהם תשובה שלילית, אפס או לא הגיונית.
@@ -3519,9 +3612,32 @@ function parseAIQuestions(raw){
       const q = normalizeQ(x); return { q, err:null }; }
     catch(e){ return { q:null, err:`שאלה ${i+1}: ${e.message}`, prompt: x?.prompt || qText(x0), raw: typeof x0 === "string" ? x0.slice(0, 200) : JSON.stringify(x0)?.slice(0, 200) }; } });
   out.note = !Array.isArray(data) && typeof data.note === "string" ? data.note.trim().slice(0, 400) : "";
-  out.title = !Array.isArray(data) ? String(data.title || data.name || data.worksheet || data.topic || data.כותרת || "").trim().slice(0, 80) : "";
+  out.meta = readMeta(data); out.title = out.meta.title || "";
   return out;
 }
+/* task details that came with the questions (title, instructions, type, attempts, time, class) */
+function readMeta(d){
+  if(!d || typeof d !== "object" || Array.isArray(d)) return {};
+  const box = [d.assignment, d.settings, d.task, d.meta, d.worksheet, d.quiz, d.משימה].find(x => x && typeof x === "object" && !Array.isArray(x)) || {};
+  const pick = (...ks) => { for(const o of [box, d]) for(const k of ks) if(o[k] != null && o[k] !== "") return o[k]; };
+  const m = {}, str = v => typeof v === "string" ? v.trim() : "";
+  m.title = str(pick("title","name","assignment_title","worksheet_title","כותרת","שם")).slice(0, 120);
+  const ins = pick("instructions","description","הוראות","תיאור"); if(typeof ins === "string") m.description = ins.trim().slice(0, 1000);
+  const md = str(pick("mode","assignment_type","task_type","type","סוג")).toLowerCase();
+  const MD = { homework:"homework", hw:"homework", assignment:"homework", "שיעורי בית":"homework", "ש\"ב":"homework", exam:"exam", test:"exam", quiz:"exam", מבחן:"exam", בוחן:"exam", practice:"practice", תרגול:"practice", "תרגול חופשי":"practice" };
+  if(MD[md]) m.mode = MD[md];
+  const att = pick("max_attempts","attempts","ניסיונות");
+  if(att != null){ if(/^(unlimited|ללא|∞|none)$/i.test(String(att).trim())) m.max_attempts = null; else if(Number.isInteger(+att) && +att >= 1 && +att <= 20) m.max_attempts = +att; }
+  else if(box.max_attempts === null) m.max_attempts = null;
+  const tl = pick("time_limit_min","time_limit","minutes","duration","זמן");
+  if(tl != null){ if(Number.isFinite(+tl) && +tl >= 1 && +tl <= 300) m.time_limit_min = Math.round(+tl); else if(/^(none|ללא)$/i.test(String(tl).trim())) m.time_limit_min = null; }
+  else if(box.time_limit_min === null) m.time_limit_min = null;
+  for(const k of ["shuffle","show_results"]){ const v = pick(k); if(typeof v === "boolean") m[k] = v; }
+  const cl = str(pick("class","class_name","כיתה")); if(cl) m.class = cl.slice(0, 60);
+  return m;
+}
+const MODEN = { homework:"שיעורי בית", exam:"מבחן", practice:"תרגול חופשי" };
+const metaText = (m, cls) => [m.mode && MODEN[m.mode], m.max_attempts === null ? "ניסיונות ללא הגבלה" : m.max_attempts ? (m.max_attempts === 1 ? "ניסיון אחד" : `${m.max_attempts} ניסיונות`) : "", m.time_limit_min ? `${m.time_limit_min} דק׳` : "", m.shuffle ? "סדר מעורבב" : "", cls ? `כיתה ${cls}` : m.class ? `כיתה "${m.class}" לא נמצאה` : "", m.description ? "עם הוראות לתלמידים" : ""].filter(Boolean);
 /* where the questions are: a bare array, {questions:[…]}, {quiz:{items:[…]}}, or one question alone */
 const QWORDS = ["prompt","question","q","text","stem","שאלה","question_text","questionText"];
 function findQArr(d, depth = 0){
@@ -3894,7 +4010,7 @@ function jsonPanel(host, o = {}){
     o.onChange?.();
   };
   const read = () => { $j("#j_err").textContent = "";
-    try{ const r = parseAIQuestions($j("#j_in").value); st.items = [...r]; st.title = r.title || ""; st.note = r.note || ""; }
+    try{ const r = parseAIQuestions($j("#j_in").value); st.items = [...r]; st.title = r.title || ""; st.note = r.note || ""; st.meta = r.meta || {}; }
     catch(e){ st.items = []; $j("#j_err").textContent = e.message; try{ sb.from("hw_ai_import_errors").insert({ err:String(e.message).slice(0,500), sample:String($j("#j_in").value).slice(0,6000) }).then(()=>{}, ()=>{}); }catch(_){} }
     draw(); if(st.items.length) $j("#j_prev").scrollIntoView({ behavior:"smooth", block:"start" }); };
   $j("#j_read").onclick = read;
@@ -3912,21 +4028,28 @@ function jsonPanel(host, o = {}){
 async function importJson(folderId){
   const d = sheet(`<h2>ייבוא שאלות מ-JSON</h2><p class="muted small" style="margin:0 0 12px">הדף נשמר כטיוטה פרטית. לא צריך לבחור כמות או סוג שאלות, הכול מזוהה מהתוכן. שום דבר לא נשלח לתלמידים.</p>
     <div id="jh"></div>
-    <div id="ji_meta" hidden style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px"><label class="f" for="ji_t">שם הדף</label><input id="ji_t" type="text" maxlength="120" style="font-size:16px"><label class="f" for="ji_f">תיקייה</label><select id="ji_f"><option value="${esc(folderId||"")}">טוען…</option></select></div>
+    <div id="ji_meta" hidden style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px"><label class="f" for="ji_t">שם הדף</label><input id="ji_t" type="text" maxlength="120" style="font-size:16px"><label class="f" for="ji_f">תיקייה</label><select id="ji_f"><option value="${esc(folderId||"")}">טוען…</option></select><div id="ji_set"></div></div>
     <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="light" id="ji_x">ביטול</button><button type="button" class="primary" id="ji_go" disabled>שמירה כטיוטה</button></div>`, true);
   let titled = false;
   const ctl = jsonPanel($("#jh", d), { onChange: () => { const n = ctl ? ctl.ok().length + ctl.fixes().length : 0; $("#ji_meta", d).hidden = !n; $("#ji_go", d).disabled = !n; $("#ji_go", d).textContent = n === 1 ? "שמירת שאלה אחת כטיוטה" : n ? `שמירת ${n} שאלות כטיוטה` : "שמירה כטיוטה";
-    if(n && !titled){ titled = true; const t = $("#ji_t", d); if(!t.value) t.value = ctl.st.title || `דף עבודה ${new Date().toLocaleDateString("he-IL", { day:"numeric", month:"numeric" })}`; } } });
+    if(n && !titled){ titled = true; const t = $("#ji_t", d); if(!t.value) t.value = ctl.st.title || `דף עבודה ${new Date().toLocaleDateString("he-IL", { day:"numeric", month:"numeric" })}`; }
+    if(n) drawMeta(); } });
   fillFolderSelect($("#ji_f", d), folderId || null);
+  let CLS = []; sb.from("hw_classes").select("id,name").then(r => { CLS = r.data || []; });
+  const clsMatch = m => { const t = String(m?.class || "").replace(/["'״׳\s]/g, ""); return t ? CLS.find(c => c.name.replace(/["'״׳\s]/g, "") === t) || CLS.find(c => c.name.replace(/["'״׳\s]/g, "").includes(t)) : null; };
+  const drawMeta = () => { const m = ctl.st.meta || {}, c = clsMatch(m), t = metaText(m, c?.name); $("#ji_set", d).innerHTML = t.length ? `<label class="f">פרטים שזוהו בקובץ</label><div class="row" style="gap:6px;flex-wrap:wrap">${t.map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div><p class="tiny muted" style="margin:6px 0 0">אפשר לשנות הכול אחר כך. גם אם זוהתה כיתה, שום דבר לא נשלח עד שלוחצים "פרסום".</p>` : ""; };
   $("#ji_x", d).onclick = () => d.close();
   $("#ji_go", d).onclick = async () => {
     const qs = ctl.take(), fx = ctl.fixes().map(x => x.prompt), b = $("#ji_go", d); if(!qs.length && !fx.length) return;
     b.disabled = true; b.textContent = "שומר…";
-    const fold = folderOf($("#ji_f", d));
-    const { data:a, error } = await sb.from("hw_assignments").insert({ title:$("#ji_t", d).value.trim() || "דף עבודה", is_open:false, mode:"homework", show_results:true, ...modeDefaults("homework"), folder_id: fold === undefined ? (folderId || null) : fold }).select("id,folder_id").single();
+    const fold = folderOf($("#ji_f", d)), m = ctl.st.meta || {}, mode = m.mode || "homework", set = { ...modeDefaults(mode) };
+    for(const k of ["max_attempts","time_limit_min","shuffle","show_results"]) if(k in m) set[k] = m[k];
+    if(mode !== "exam") set.time_limit_min = "time_limit_min" in m ? m.time_limit_min : null;
+    const { data:a, error } = await sb.from("hw_assignments").insert({ title:$("#ji_t", d).value.trim() || "דף עבודה", description:m.description || "", is_open:false, mode, show_results:true, ...set, folder_id: fold === undefined ? (folderId || null) : fold }).select("id,folder_id").single();
     if(error){ b.disabled = false; b.textContent = "שמירה כטיוטה"; return toast(error.message); }
     if(qs.length){ const r = await sb.from("hw_questions").insert(qs.map((q, i) => ({ assignment_id:a.id, position:i+1, prompt:q.prompt, kind:q.kind, choices:q.choices, answer:q.answer, points:q.points, figure:q.figure||null, topic:q.topic||null, hint:q.hint||null, hint_penalty:q.hint_penalty||0, solution:q.solution||null, params:q.kind==="number" && q.answer.formula ? q.params : null })));
       if(r.error){ await sb.from("hw_assignments").delete().eq("id", a.id); b.disabled = false; b.textContent = "שמירה כטיוטה"; return toast("השמירה נכשלה: " + r.error.message); } }
+    const cm = clsMatch(m); if(cm) await sb.from("hw_assignment_classes").insert({ assignment_id:a.id, class_id:cm.id });
     try{ sessionStorage.setItem("hw-wiz-m-" + a.id, "json"); sessionStorage.setItem("hw-wiz-" + a.id, fx.length ? "2" : "4"); if(fx.length) sessionStorage.setItem("hw-json-fix-" + a.id, JSON.stringify(fx)); }catch(_){}
     if(a.folder_id){ window.AVIEW = "mine"; (window.FOPEN || (window.FOPEN = new Set())).add(a.folder_id); }
     d.close(); toast(fx.length ? `נשמר כטיוטה. השלימו תשובה ל-${fx.length} שאלות` : `נשמרו ${qs.length} שאלות כטיוטה`);
