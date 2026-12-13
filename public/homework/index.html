@@ -740,17 +740,7 @@
   .rows > .swrap > .r:hover{background:var(--sun-wash)}
   .rows > .swrap{border-top:1px solid var(--line);border-bottom:0}
   .rows > .swrap:first-child{border-top:none}
-  /* my repository (private folders) + JSON import */
-  .avseg{margin:16px 0 0}
-  .fact{padding:12px 20px 8px;padding-inline-start:34px;border-top:1px solid var(--line)}
-  .fbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:520px}
-  .fbtns button{padding-inline:6px}
-  .fmeta{display:flex;gap:4px;margin-top:4px}
-  .fempty{padding:14px 20px 4px;padding-inline-start:34px}
-  .clsb .rows-in{border:0}
-  .clsb .rows-in > .swrap > .r,.clsb .rows-in > .r{padding-inline-start:34px}
-  .mtools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
-  @media (max-width:520px){ .mtools{grid-template-columns:1fr 1fr} .mtools .primary{grid-column:1 / -1} }
+  /* JSON import */
   .jtools{display:flex;flex-wrap:wrap;gap:8px}
   .jsum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0 4px}
   .jsum b{margin-inline-end:4px}
@@ -941,39 +931,15 @@ function ask(html, okLabel="אישור", cancelLabel="ביטול", danger=false)
     d.showModal();
   });
 }
-/* one short text answer (a folder name) in the site's own sheet */
-function askName(title, value = "", ok = "שמירה", note = ""){
-  return new Promise(res => {
-    const d = sheet(`<h2>${title}</h2>${note?`<p class="muted small" style="margin:0 0 10px">${note}</p>`:""}<input id="nm_v" type="text" maxlength="60" value="${esc(value)}" style="font-size:16px" enterkeyhint="done">
-      <div class="row" style="margin-top:18px;justify-content:flex-end"><button type="button" class="light" id="nm_x">ביטול</button><button type="button" class="primary" id="nm_ok">${ok}</button></div>`);
-    const inp = $("#nm_v", d); setTimeout(() => { inp.focus(); inp.select(); }, 60);
-    let done = false; const fin = v => { if(done) return; done = true; if(d.open) d.close(); res(v); };
-    $("#nm_x", d).onclick = () => fin(null);
-    $("#nm_ok", d).onclick = () => { const v = inp.value.trim(); if(!v) return inp.focus(); fin(v.slice(0, 60)); };
-    inp.onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); $("#nm_ok", d).click(); } };
-    d.addEventListener("close", () => fin(null), { once:true });
-  });
+/* "המאגר שלי": one private shelf per teacher. Stored as a single row in hw_folders, made the first time it is used. */
+let MYF = null;
+async function myShelf(){
+  const uid = session?.user?.id; if(MYF && MYF.uid === uid) return MYF.id;
+  const { data } = await sb.from("hw_folders").select("id").order("created_at").limit(1);
+  let id = data?.[0]?.id;
+  if(!id){ const r = await sb.from("hw_folders").insert({ name:"המאגר שלי" }).select("id").single(); if(r.error){ toast(r.error.message); return null; } id = r.data.id; }
+  MYF = { uid, id }; return id;
 }
-async function newFolder(){
-  const name = await askName("תיקייה חדשה", "", "יצירה", "רק אתם רואים את התיקייה. אפשר לשים בה טיוטות, דפי עבודה ומשימות שכבר נשלחו.");
-  if(!name) return null;
-  const { data, error } = await sb.from("hw_folders").insert({ name }).select("id,name,created_at").single();
-  if(error){ toast(error.message); return null; }
-  return data;
-}
-/* a folder picker that fills itself; "+ new folder" creates one on the spot */
-async function fillFolderSelect(sel, value){
-  const { data } = await sb.from("hw_folders").select("id,name").order("name");
-  if(!sel.isConnected) return;
-  const opts = (list, v) => `<option value="">ללא תיקייה</option>${list.map(f=>`<option value="${f.id}" ${f.id===v?"selected":""}>${esc(f.name)}</option>`).join("")}<option value="__new">+ תיקייה חדשה…</option>`;
-  let list = data || []; sel.innerHTML = opts(list, value); sel.dataset.v = value || ""; sel.dataset.ready = "1";
-  sel.addEventListener("change", async () => {
-    if(sel.value !== "__new"){ sel.dataset.v = sel.value; return; }
-    const f = await newFolder(); if(f){ list = [...list, f].sort((a,b)=>a.name.localeCompare(b.name, "he")); sel.dataset.v = f.id; }
-    sel.innerHTML = opts(list, sel.dataset.v); sel.dispatchEvent(new Event("input", { bubbles:true }));
-  });
-}
-const folderOf = sel => sel && sel.dataset.ready ? (sel.dataset.v || null) : undefined;
 function sheet(html, wide){ const d = $("#dlg"); d.className = wide ? "wide" : ""; d.innerHTML = html; math(d); d.showModal(); return d; }
 /* code boxes (class code, email code) */
 function codeBoxes(n, value="", numeric=false){
@@ -2413,7 +2379,7 @@ async function openSBell(){
 }
 /* shared teacher data */
 async function loadAll(){
-  const [c, s, a, sub, q, rp, ex, xr, fo] = await Promise.all([
+  const [c, s, a, sub, q, rp, ex, xr] = await Promise.all([
     sb.from("hw_classes").select(CL_COLS).order("created_at"),
     sb.from("hw_students").select("id,class_id,display_name,username,created_at,teacher_note,email,claimed_at").order("display_name"),
     sb.from("hw_assignments").select("id,title,is_open,opens_at,opened_at,reviewed_at,due_at,created_at,mode,weight,time_limit_min,show_results,folder_id,hw_assignment_classes(class_id)").order("created_at",{ascending:false}),
@@ -2421,8 +2387,7 @@ async function loadAll(){
     sb.from("hw_questions").select("id,assignment_id,topic"),
     sb.from("hw_claim_reports").select("id,student_id,note,created_at,kind").eq("resolved", false).order("created_at"),
     sb.rpc("hw_teacher_ext_all"),
-    sb.rpc("hw_teacher_ext_list"),
-    sb.from("hw_folders").select("id,name,created_at").order("name")
+    sb.rpc("hw_teacher_ext_list")
   ]);
   const err = c.error || s.error || a.error || sub.error || q.error; if(err) throw err;
   const D = { classes:c.data, students:s.data, assignments:a.data, subs:sub.data, questions:q.data, reports:rp.data||[] };
@@ -2432,7 +2397,7 @@ async function loadAll(){
   D.eff = x => pct(x.manual_score ?? x.score, x.max_score);
   D.asgFor = cid => D.assignments.filter(a => a.hw_assignment_classes.some(x=>x.class_id===cid));
   D.studentsOf = cid => D.students.filter(s => s.class_id===cid);
-  D.xreq = xr?.data || []; D.folders = fo?.data || [];
+  D.xreq = xr?.data || [];
   D.ext = {}; (ex?.data||[]).forEach(e => { D.ext[e.assignment_id+"|"+e.student_id] = e.until; });
   /* a published graded task whose (personal) deadline passed with no submission counts as 0, but only for a student who was in the class before it was due */
   D.isMissed = (st, a) => { if(a.mode==="practice" || !a.due_at || (!a.is_open && !a.opened_at) || D.last[st.id+"|"+a.id]) return false;
@@ -2454,11 +2419,10 @@ async function teacherHome(){
   let D; try{ D = await loadAll(); }catch(e){ if(seq===navSeq) app().innerHTML = `<div class="card"><div class="bd"><p class="err">הטעינה נכשלה: ${esc(errMsg(e))}</p></div></div>`; return; }
   if(seq!==navSeq) return;
   app().innerHTML = `
-    <div class="row" style="flex-wrap:wrap;gap:8px"><h1 class="grow">לוח ניהול</h1><button class="light" id="newf">ייבוא מקובץ</button><button class="primary" id="new">משימה חדשה</button></div>
+    <div class="row"><h1 class="grow">לוח ניהול</h1><button class="primary" id="new">משימה חדשה</button></div>
     <div class="tabs home" role="tablist"><button role="tab" data-t="o">סקירה</button><button role="tab" data-t="a">משימות</button><button role="tab" data-t="c">כיתות</button><button role="tab" data-t="b">מאגר שאלות</button>${TEACHER?.is_admin?`<button role="tab" data-t="t">מורים</button>`:""}</div>
     <div id="tab"></div>`;
   $("#new").onclick = () => newAssignment(D);
-  $("#newf").onclick = () => importJson("", { pick:true });
   const show = t => {
     $$(".tabs button").forEach(b=>{ b.classList.toggle("on", b.dataset.t===t); b.setAttribute("aria-selected", String(b.dataset.t===t)); });
     $$("#bnav button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
@@ -2470,7 +2434,7 @@ async function teacherHome(){
   show(tab);
 }
 function newAssignment(D, preset){
-  const q = new URLSearchParams(); if(preset?.class_id) q.set("c", preset.class_id); if(preset?.title) q.set("t", preset.title); if(preset?.folder) q.set("f", preset.folder);
+  const q = new URLSearchParams(); if(preset?.class_id) q.set("c", preset.class_id); if(preset?.title) q.set("t", preset.title); if(preset?.mine) q.set("m", "1");
   go("#/teacher/new" + (q.toString() ? "?" + q : ""));
 }
 async function teacherNewAssignment(qs){
@@ -2481,8 +2445,8 @@ async function teacherNewAssignment(qs){
   CL = cl || []; Q = []; removed = []; dirty = false;
   try{ sessionStorage.removeItem("hw-wiz-new"); sessionStorage.removeItem("hw-wiz-m-new"); }catch(e){}
   /* started from "my repository": a private worksheet, so no class is ticked in advance */
-  ACL = p.get("c") ? [p.get("c")] : p.has("f") ? [] : CL.length === 1 ? [CL[0].id] : [];
-  A = { _new:true, title:p.get("t")||"", description:"", mode:"homework", is_open:false, show_results:true, max_attempts:2, reroll:true, shuffle:false, weight:1, time_limit_min:null, folder_id:p.get("f")||null };
+  ACL = p.get("c") ? [p.get("c")] : p.has("m") ? [] : CL.length === 1 ? [CL[0].id] : [];
+  A = { _new:true, title:p.get("t")||"", description:"", mode:"homework", is_open:false, show_results:true, max_attempts:2, reroll:true, shuffle:false, weight:1, time_limit_min:null, folder_id:null, _mine:p.has("m") };
   assignWizard(0);
 }
 const modeDefaults = m => ({ max_attempts: m==="practice" ? null : m==="exam" ? 1 : 2, reroll: m!=="exam", time_limit_min: m==="exam" ? 45 : null });
@@ -2497,7 +2461,7 @@ function assignWizard(start){
   if(!A._new) reach = Math.max(reach, A.title ? 1 : 0, method ? 2 : 0, Q.length ? 3 : 0);
   let cur = start != null ? Math.min(start, reach) : Math.min(reach, 4);
   const MN = { ai:"בנייה עם AI", json:"ייבוא JSON", manual:"בנייה ידנית", bank:"שאלות מהמאגר" }, mName = { homework:"שיעורי בית", exam:"מבחן", practice:"תרגול חופשי" };
-  const summary = i => i===0 ? [A.title, mName[A.mode], CL.filter(c=>ACL.includes(c.id)).map(c=>c.name).join(", ") || "בלי כיתה"].filter(Boolean).join(" · ")
+  const summary = i => i===0 ? [A.title, mName[A.mode], CL.filter(c=>ACL.includes(c.id)).map(c=>c.name).join(", ") || (A.folder_id ? "" : "בלי כיתה"), A.folder_id ? "המאגר שלי" : ""].filter(Boolean).join(" · ")
     : i===1 ? (MN[method] || "") : i===2 ? (Q.length ? `${Q.length} שאלות` : "")
     : i===3 ? [A.mode==="practice" ? "בלי הגבלת ניסיונות" : A.max_attempts ? (A.max_attempts===1 ? "הגשה אחת" : `${A.max_attempts} ניסיונות`) : "ללא הגבלה", A.time_limit_min ? `${A.time_limit_min} דקות` : "", A.show_results ? "ציון מוצג" : "ציון מוסתר"].filter(Boolean).join(" · ") : "";
   const CHK = `<svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
@@ -2532,7 +2496,7 @@ function assignWizard(start){
     unsaved = false; b.oninput = b.onchange = () => { if(i === 0 || i === 3) unsaved = true; };
     if(i === 0){ b.innerHTML = `${A._new ? `<div class="jbanner"><div class="grow"><b>יש לכם JSON מ-ChatGPT?</b><div class="muted small">הייבוא ממלא בבת אחת את הפרטים, ההגדרות והשאלות.</div></div><button type="button" class="light sm" id="wjson">ייבוא JSON</button></div>` : ""}<div id="tab"></div>`; tabSettings("details");
       if($("#wjson")) $("#wjson").onclick = async () => { if($("#s_title")?.value.trim() && !(await ask(`<h2>לעבור לייבוא?</h2><p class="muted">מה שכתבתם כאן לא יישמר. הייבוא יוצר משימה חדשה מהקובץ.</p>`, "מעבר לייבוא", "ביטול"))) return;
-        $("#s_title").value = ""; unsaved = false; importJson(A.folder_id || ""); }; }
+        $("#s_title").value = ""; unsaved = false; importJson(); }; }
     if(i === 1){
       const IC_ = { ai:`<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>`, json:`<path d="M8 4H6.5A1.5 1.5 0 0 0 5 5.5v4L3.5 12 5 14.5v4A1.5 1.5 0 0 0 6.5 20H8"/><path d="M16 4h1.5A1.5 1.5 0 0 1 19 5.5v4l1.5 2.5-1.5 2.5v4a1.5 1.5 0 0 1-1.5 1.5H16"/>`, manual:`<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`, bank:`<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>` };
       const opt = (m, t, d) => `<button type="button" class="mopt ${method===m?"on":""}" role="radio" aria-checked="${method===m}" data-m="${m}"><span class="mic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${IC_[m]}</svg></span><span class="grow"><b>${t}</b><small>${d}</small></span><span class="mradio" aria-hidden="true"></span></button>`;
@@ -2549,7 +2513,7 @@ function assignWizard(start){
         <h3 style="margin:18px 0 8px">כך התלמידים יראו את המשימה</h3><div id="tab"></div>`;
       drawCls(); drawPublish(); tabPreview();
       $("#wpr1").onclick = () => go("#/teacher/print/" + A.id); $("#wpr2").onclick = () => go("#/teacher/print/" + A.id + "?key=1");
-      $("#wkeep").onclick = () => { window.AVIEW = A.folder_id ? "mine" : window.AVIEW; toast("נשמר כטיוטה. התלמידים לא רואים אותה"); go("#/teacher?tab=a"); }; }
+      $("#wkeep").onclick = () => { if(A.folder_id) window.AFILT = "__mine"; toast("נשמר כטיוטה. התלמידים לא רואים אותה"); go("#/teacher?tab=a"); }; }
     bar();
   };
   const go_ = async i => {
@@ -2570,8 +2534,8 @@ function assignWizard(start){
       if(!$("#s_title").value.trim()){ $("#s_title").focus(); toast("תנו שם למשימה"); return false; }
       const mode = $("#s_mode button.on")?.dataset.m || "homework", changed = A._new || mode !== A.mode;
       if(A._new){
-        const fold = folderOf($("#s_fold")); 
-        const { data, error } = await sb.from("hw_assignments").insert({ title:$("#s_title").value.trim(), is_open:false, mode, show_results:true, ...modeDefaults(mode), folder_id: fold === undefined ? (A.folder_id || null) : fold }).select("*").single();
+        const shelf = $("#s_mine")?.checked ? await myShelf() : null;
+        const { data, error } = await sb.from("hw_assignments").insert({ title:$("#s_title").value.trim(), is_open:false, mode, show_results:true, ...modeDefaults(mode), folder_id: shelf }).select("*").single();
         if(error){ toast(error.message); return false; }
         const keep = { desc:$("#s_desc").value, cls:$$(".s_cls:checked").map(x=>x.value) };
         A = data; ACL = [];
@@ -2854,62 +2818,16 @@ function tabAssignments(D){
     const draft = true; /* every task can be swiped to delete; the confirmation says what will be lost */
     return `${draft?`<div class="swrap" data-did="${a.id}"><button type="button" class="swdel" tabindex="-1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>מחיקה</button>`:""}<div class="r" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}
       <div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div>
-        <div class="sub">${a.hw_assignment_classes.length?esc(a.hw_assignment_classes.map(x=>cname[x.class_id]).join(", ")):a.folder_id?`<span>בתיקייה "${esc(D.folders.find(f=>f.id===a.folder_id)?.name||"")}", בלי כיתה</span>`:'<span style="color:var(--bad)">לא משויכת לכיתה</span>'}, ${qn} שאלות</div></div>
+        <div class="sub">${a.hw_assignment_classes.length?esc(a.hw_assignment_classes.map(x=>cname[x.class_id]).join(", ")):a.folder_id?`<span>המאגר שלי</span>`:'<span style="color:var(--bad)">לא משויכת לכיתה</span>'}, ${qn} שאלות</div></div>
       <div class="end"><div class="hide-m" style="width:110px">${aState(a)==="active"||aState(a)==="ended"?`<div class="tiny muted">${n} מתוך ${sts.length} הגישו</div><div class="meter" style="margin-top:5px"><i style="width:${p}%"></i></div>`:""}</div>${status(a)}${IC.chev}</div></div>${draft?`<button type="button" class="ghost sm dtrash" data-dt="${a.id}" aria-label="מחיקת המשימה">מחיקה</button></div>`:""}`;
   };
-  const view = window.AVIEW || "all";
   $("#tab").innerHTML = `
-    <div class="seg avseg" id="aview" role="tablist"><button type="button" data-v="all">כל המשימות</button><button type="button" data-v="mine">המאגר שלי</button></div>
-    <div id="av_all" ${view==="all"?"":"hidden"}>
     ${!D.classes.length ? `<div class="note">כדי שתלמידים יוכלו להצטרף, צרו קודם כיתה בלשונית "כיתות".</div>` : ""}
-    <div class="row" style="margin-top:16px"><input id="fq" type="text" class="grow" placeholder="חיפוש משימה" style="max-width:320px"><select id="fc" style="width:auto"><option value="">כל הכיתות</option>${D.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
-    <div class="card"><div class="rows" id="alist"></div></div></div>
-    <div id="av_mine" ${view==="mine"?"":"hidden"}>
-      <p class="muted small" style="margin:14px 0 0">תיקיות פרטיות לטיוטות ולדפי עבודה. התלמידים לא רואים אותן, ושום דבר לא נשלח מכאן עד ששולחים לכיתה.</p>
-      <div class="mtools"><button type="button" class="primary" id="mf_imp">ייבוא JSON</button><button type="button" class="light" id="mf_ws">דף עבודה חדש</button><button type="button" class="light" id="mf_new">תיקייה חדשה</button></div>
-      <div class="card"><div id="mlist"></div></div></div>
+    <div class="row" style="margin-top:16px"><input id="fq" type="text" class="grow" placeholder="חיפוש משימה" style="max-width:320px"><select id="fc" style="width:auto"><option value="">כל הכיתות</option>${D.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__mine">המאגר שלי</option></select></div>
+    <div class="card"><div class="rows" id="alist"></div></div>
     <p class="tiny muted touch-only" id="swhint" hidden>כדי למחוק משימה, החליקו את השורה שלה ימינה.</p>`;
-  const setView = v => { window.AVIEW = v; $$("#aview button").forEach(b => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-selected", String(b.dataset.v === v)); }); $("#av_all").hidden = v !== "all"; $("#av_mine").hidden = v !== "mine"; };
-  $$("#aview button").forEach(b => b.onclick = () => setView(b.dataset.v)); setView(view);
-  const FOPEN = window.FOPEN || (window.FOPEN = new Set());
-  const drawMine = () => {
-    const box = $("#mlist"); if(!box) return;
-    const loose = D.assignments.filter(a => !a.folder_id && !a.hw_assignment_classes.length);
-    const grp = (k, name, items, f) => { const open = FOPEN.has(k) || (D.folders.length === 1 && !FOPEN.has("x"+k));
-      return `<div class="clsgrp ${open?"open":""}" data-fk="${k}"><button type="button" class="clsh" data-grp="${k}" aria-expanded="${open}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--pri)"><path d="M3 6.5h6l2 2h10V19H3z"/></svg><span class="grow"><b>${esc(name)}</b></span><span class="chip">${items.length}</span>${IC.chev}</button>
-        <div class="clsb">${items.length ? `<div class="rows rows-in">${items.map(row).join("")}</div>` : `<p class="muted small fempty">${f ? "התיקייה ריקה. אפשר להעביר אליה משימות, או לבנות כאן דף עבודה." : ""}</p>`}
-        ${f ? `<div class="fact"><div class="fbtns"><button type="button" class="light sm" data-fws="${f.id}">דף עבודה חדש</button><button type="button" class="light sm" data-fimp="${f.id}">ייבוא JSON</button><button type="button" class="light sm" data-fadd="${f.id}">העברה לכאן</button></div>
-          <div class="fmeta"><button type="button" class="ghost sm" data-fren="${f.id}">שינוי שם</button><button type="button" class="ghost sm danger" data-fdel="${f.id}">מחיקת התיקייה</button></div></div>` : ""}</div></div>`; };
-    box.innerHTML = (D.folders.length || loose.length) ? D.folders.map(f => grp(f.id, f.name, D.assignments.filter(a => a.folder_id === f.id), f)).join("") + (loose.length ? grp("loose", "בלי תיקייה ובלי כיתה", loose, null) : "")
-      : `<div class="empty"><b>עוד אין תיקיות</b>צרו תיקייה, למשל "אלגברה ט" או "דפי חזרה", ושימו בה דפי עבודה ומשימות.</div>`;
-    $$(".clsh", box).forEach(h => h.onclick = () => { const g = h.closest(".clsgrp"), k = h.dataset.grp, o = !g.classList.contains("open"); g.classList.toggle("open", o); h.setAttribute("aria-expanded", String(o)); if(o){ FOPEN.add(k); FOPEN.delete("x"+k); } else { FOPEN.delete(k); FOPEN.add("x"+k); } });
-    $$("[data-fws]", box).forEach(b => b.onclick = () => newAssignment(D, { folder:b.dataset.fws }));
-    $$("[data-fimp]", box).forEach(b => b.onclick = () => importJson(b.dataset.fimp));
-    $$("[data-fren]", box).forEach(b => b.onclick = async () => { const f = D.folders.find(x => x.id === b.dataset.fren); const name = await askName("שינוי שם התיקייה", f.name); if(!name || name === f.name) return;
-      const { error } = await sb.from("hw_folders").update({ name }).eq("id", f.id); if(error) return toast(error.message); f.name = name; D.folders.sort((a,b)=>a.name.localeCompare(b.name, "he")); drawMine(); toast("השם עודכן"); });
-    $$("[data-fdel]", box).forEach(b => b.onclick = async () => { const f = D.folders.find(x => x.id === b.dataset.fdel), n = D.assignments.filter(a => a.folder_id === f.id).length;
-      if(!(await ask(`<h2>למחוק את התיקייה "${esc(f.name)}"?</h2><p class="muted">${n ? `${n} המשימות שבה <b>לא יימחקו</b>. הן יישארו בלשונית "כל המשימות".` : "התיקייה ריקה."}</p>`, "מחיקת התיקייה", "ביטול", true))) return;
-      const { error } = await sb.from("hw_folders").delete().eq("id", f.id); if(error) return toast(error.message);
-      D.folders = D.folders.filter(x => x.id !== f.id); D.assignments.forEach(a => { if(a.folder_id === f.id) a.folder_id = null; }); drawMine(); toast("התיקייה נמחקה"); });
-    $$("[data-fadd]", box).forEach(b => b.onclick = () => moveInto(b.dataset.fadd));
-    bindRows(box);
-  };
-  /* pick tasks to put in a folder */
-  const moveInto = fid => { const f = D.folders.find(x => x.id === fid), list = D.assignments.filter(a => a.folder_id !== fid);
-    if(!list.length) return toast("כל המשימות כבר בתיקייה הזו");
-    const d = sheet(`<h2>העברה לתיקייה "${esc(f.name)}"</h2><p class="muted small" style="margin:0 0 10px">משימה נמצאת בתיקייה אחת בלבד. העברה לא משנה כלום אצל התלמידים.</p>
-      <div style="max-height:52vh;overflow:auto;border:1px solid var(--line)">${list.map(a => `<label class="chk" style="margin:0;padding:12px 14px;border-bottom:1px solid var(--line)"><input type="checkbox" value="${a.id}"><span><b>${esc(a.title)}</b> <span class="muted small">${aState(a)==="draft"?"טיוטה":esc(a.hw_assignment_classes.map(x=>cname[x.class_id]).filter(Boolean).join(", "))}${a.folder_id?` · עכשיו ב"${esc(D.folders.find(x=>x.id===a.folder_id)?.name||"")}"`:""}</span></span></label>`).join("")}</div>
-      <div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="light" id="mv_x">ביטול</button><button type="button" class="primary" id="mv_go" disabled>העברה</button></div>`);
-    const picked = () => $$("input:checked", d).map(x => x.value);
-    d.addEventListener("change", () => { const n = picked().length; $("#mv_go", d).disabled = !n; $("#mv_go", d).textContent = n ? `העברת ${n}` : "העברה"; });
-    $("#mv_x", d).onclick = () => d.close();
-    $("#mv_go", d).onclick = async () => { const ids = picked(); const { error } = await sb.from("hw_assignments").update({ folder_id:fid }).in("id", ids); if(error) return toast(error.message);
-      D.assignments.forEach(a => { if(ids.includes(a.id)) a.folder_id = fid; }); FOPEN.add(fid); d.close(); drawMine(); toast(`הועברו ${ids.length} משימות`); };
-  };
-  $("#mf_new").onclick = async () => { const f = await newFolder(); if(!f) return; D.folders = [...D.folders, f].sort((a,b)=>a.name.localeCompare(b.name, "he")); FOPEN.add(f.id); drawMine(); };
-  $("#mf_ws").onclick = () => newAssignment(D, { folder: D.folders.length === 1 ? D.folders[0].id : "" });
-  $("#mf_imp").onclick = () => importJson(D.folders.length === 1 ? D.folders[0].id : "");
-  const redraw = () => { draw(); drawMine(); };
+  if(window.AFILT){ $("#fc").value = window.AFILT; window.AFILT = null; }
+  const redraw = () => draw();
   const bindRows = root => {
     $$("[data-href]", root).forEach(el => el.onclick = () => { const w = el.closest(".swrap"); if(w && w.classList.contains("open")){ w.classList.remove("open"); el.style.transform = ""; return; } go(el.dataset.href); });
     /* drafts: swipe the row to reveal "delete" (phones), or the delete button on wide screens */
@@ -2933,8 +2851,8 @@ function tabAssignments(D){
   };
   const draw = () => {
     const q = $("#fq").value.trim(), c = $("#fc").value;
-    const list = D.assignments.filter(a => (!q || a.title.includes(q)) && (!c || a.hw_assignment_classes.some(x=>x.class_id===c)));
-    $("#alist").innerHTML = list.length ? list.map(row).join("") : `<div class="empty"><b>${D.assignments.length?"לא נמצאו משימות":"עוד אין משימות"}</b>${D.assignments.length?"":"צרו משימה, או שלחו ל-Claude דף עבודה והוא יכניס אותו לכאן."}</div>`;
+    const list = D.assignments.filter(a => (!q || a.title.includes(q)) && (!c || (c === "__mine" ? !!a.folder_id : a.hw_assignment_classes.some(x=>x.class_id===c))));
+    $("#alist").innerHTML = list.length ? list.map(row).join("") : c === "__mine" ? `<div class="empty"><b>המאגר שלך ריק</b>בפרטי משימה מסמנים "המאגר שלי" מתחת לכיתות. רק אתם רואים את המשימות שבו.</div>` : `<div class="empty"><b>${D.assignments.length?"לא נמצאו משימות":"עוד אין משימות"}</b>${D.assignments.length?"":"צרו משימה, או שלחו ל-Claude דף עבודה והוא יכניס אותו לכאן."}</div>`;
     bindRows($("#alist"));
   };
   $("#fq").oninput = draw; $("#fc").onchange = draw; redraw();
@@ -3978,8 +3896,8 @@ const jsonPrompt = () => aiPrompt({ source:"own", open:"convert", figures:true, 
 const blankQ = prompt => ({ id:uuid(), assignment_id:A?.id, prompt:String(prompt||""), kind:"number", choices:null, answer:{ value:"" }, points:1, figure:null, topic:null, hint:null, hint_penalty:0, solution:null, params:null, _new:true });
 function jsonPanel(host, o = {}){
   host.innerHTML = `<div class="jsonp">
-    <div class="jtools"><label class="btn primary sm" style="cursor:pointer">העלאת קובץ<input type="file" id="j_file" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="light sm" id="j_paste">הדבקה מהלוח</button><button type="button" class="ghost sm" id="j_cp">העתקת פרומפט ל-ChatGPT</button></div>
-    <p class="tiny muted" style="margin:8px 0 0">כל קובץ JSON מ-ChatGPT מתאים, בכל מבנה. אין צורך לבחור כמות, סוג או רמה.</p>
+    <div class="jtools"><button type="button" class="light sm" id="j_cp">העתקת פרומפט ל-ChatGPT</button><label class="btn light sm" style="cursor:pointer">העלאת קובץ<input type="file" id="j_file" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="light sm" id="j_paste">הדבקה מהלוח</button></div>
+    <p class="tiny muted" style="margin:8px 0 0">הפרומפט מסביר ל-ChatGPT את הפורמט של האתר. מדביקים אותו שם, וכותבים בסופו מה צריך. אפשר גם להדביק JSON שכבר יש לכם, בכל מבנה.</p>
     <textarea id="j_in" dir="auto" placeholder="מדביקים כאן את התשובה של ChatGPT, כולל הטקסט שמסביב. השאלות, הכמות והסוג של כל שאלה מזוהים לבד." style="min-height:130px;font-size:16px;margin-top:10px"></textarea>
     <div class="row" style="margin-top:8px;gap:8px"><button type="button" class="primary" id="j_read">קריאת השאלות</button><button type="button" class="ghost sm" id="j_clr" hidden>ניקוי</button></div>
     <p class="err" id="j_err" style="margin:8px 0 0"></p><div id="j_prev"></div>
@@ -3992,7 +3910,7 @@ function jsonPanel(host, o = {}){
     $j("#j_clr").hidden = !$j("#j_in").value.trim();
     $j("#j_prev").innerHTML = !st.items.length ? "" : `
       ${st.note ? `<div class="info small" style="margin-top:12px"><b>הערה מה-AI:</b> ${esc(st.note)}</div>` : ""}
-      <div class="jsum"><b>${good.length ? `זוהו ${good.length} שאלות` : "לא זוהו שאלות תקינות"}</b>${Object.keys(KL).filter(k => cnt(k)).map(k => `<span class="chip">${cnt(k)} ${KL[k]}</span>`).join("")}${bad.length ? `<span class="chip bad">${bad.length} לא זוהו</span>` : ""}</div>
+      <div class="jsum"><b>${good.length === 1 ? "זוהתה שאלה אחת" : good.length ? `זוהו ${good.length} שאלות` : "לא זוהו שאלות תקינות"}</b>${Object.keys(KL).filter(k => cnt(k)).map(k => `<span class="chip">${cnt(k)} ${KL[k]}</span>`).join("")}${bad.length ? `<span class="chip bad">${bad.length} לא זוהו</span>` : ""}</div>
       ${bad.length ? `<p class="small" style="margin:6px 0 0;color:var(--bad)">שאלות שמסומנות באדום לא ייכנסו, אלא אם תבחרו "השלמה ידנית": השאלה תיכנס בלי תשובה, ותשלימו אותה בעורך.</p>` : ""}
       ${st.items.map((x, i) => x.q ? `<div class="jq"><span class="qn">${good.indexOf(x) + 1}</span><div class="grow" style="min-width:0">
           <span class="chip" style="margin-bottom:6px">${KL[x.q.kind]}</span><div class="prompt">${esc(x.q.prompt)}</div>${figHtml(x.q.figure)}
@@ -4026,17 +3944,15 @@ function jsonPanel(host, o = {}){
   return ctl;
 }
 /* from "my repository": paste → check → saved as a private draft (no class, nothing sent) */
-async function importJson(folderId, opt = {}){
-  const d = sheet(`<h2>ייבוא משימה מקובץ</h2><p class="muted small" style="margin:0 0 12px">הדף נשמר כטיוטה פרטית. לא צריך לבחור כמות או סוג שאלות, הכול מזוהה מהתוכן. שום דבר לא נשלח לתלמידים.</p>
+async function importJson(){
+  const d = sheet(`<h2>ייבוא שאלות מ-JSON</h2><p class="muted small" style="margin:0 0 12px">הדף נשמר כטיוטה פרטית. לא צריך לבחור כמות או סוג שאלות, הכול מזוהה מהתוכן. שום דבר לא נשלח לתלמידים.</p>
     <div id="jh"></div>
-    <div id="ji_meta" hidden style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px"><label class="f" for="ji_t">שם הדף</label><input id="ji_t" type="text" maxlength="120" style="font-size:16px"><label class="f" for="ji_f">תיקייה</label><select id="ji_f"><option value="${esc(folderId||"")}">טוען…</option></select><div id="ji_set"></div></div>
+    <div id="ji_meta" hidden style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px"><label class="f" for="ji_t">שם הדף</label><input id="ji_t" type="text" maxlength="120" style="font-size:16px"><label class="chk" style="margin:12px 0 0"><input type="checkbox" id="ji_mine" checked><span><b>שמירה ב"המאגר שלי"</b> <span class="muted small">רק אתם רואים</span></span></label><div id="ji_set"></div></div>
     <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="light" id="ji_x">ביטול</button><button type="button" class="primary" id="ji_go" disabled>שמירה כטיוטה</button></div>`, true);
   let titled = false;
   const ctl = jsonPanel($("#jh", d), { onChange: () => { const n = ctl ? ctl.ok().length + ctl.fixes().length : 0; $("#ji_meta", d).hidden = !n; $("#ji_go", d).disabled = !n; $("#ji_go", d).textContent = n === 1 ? "שמירת שאלה אחת כטיוטה" : n ? `שמירת ${n} שאלות כטיוטה` : "שמירה כטיוטה";
     if(n && !titled){ titled = true; const t = $("#ji_t", d); if(!t.value) t.value = ctl.st.title || `דף עבודה ${new Date().toLocaleDateString("he-IL", { day:"numeric", month:"numeric" })}`; }
     if(n) drawMeta(); } });
-  if(opt.pick) $("#j_file", d)?.click();  /* straight to the file picker (same tap, so iOS allows it) */
-  fillFolderSelect($("#ji_f", d), folderId || null);
   let CLS = []; sb.from("hw_classes").select("id,name").then(r => { CLS = r.data || []; });
   const clsMatch = m => { const t = String(m?.class || "").replace(/["'״׳\s]/g, ""); return t ? CLS.find(c => c.name.replace(/["'״׳\s]/g, "") === t) || CLS.find(c => c.name.replace(/["'״׳\s]/g, "").includes(t)) : null; };
   const drawMeta = () => { const m = ctl.st.meta || {}, c = clsMatch(m), t = metaText(m, c?.name); $("#ji_set", d).innerHTML = t.length ? `<label class="f">פרטים שזוהו בקובץ</label><div class="row" style="gap:6px;flex-wrap:wrap">${t.map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div><p class="tiny muted" style="margin:6px 0 0">אפשר לשנות הכול אחר כך. גם אם זוהתה כיתה, שום דבר לא נשלח עד שלוחצים "פרסום".</p>` : ""; };
@@ -4044,16 +3960,15 @@ async function importJson(folderId, opt = {}){
   $("#ji_go", d).onclick = async () => {
     const qs = ctl.take(), fx = ctl.fixes().map(x => x.prompt), b = $("#ji_go", d); if(!qs.length && !fx.length) return;
     b.disabled = true; b.textContent = "שומר…";
-    const fold = folderOf($("#ji_f", d)), m = ctl.st.meta || {}, mode = m.mode || "homework", set = { ...modeDefaults(mode) };
+    const shelf = $("#ji_mine", d).checked ? await myShelf() : null, m = ctl.st.meta || {}, mode = m.mode || "homework", set = { ...modeDefaults(mode) };
     for(const k of ["max_attempts","time_limit_min","shuffle","show_results"]) if(k in m) set[k] = m[k];
     if(mode !== "exam") set.time_limit_min = "time_limit_min" in m ? m.time_limit_min : null;
-    const { data:a, error } = await sb.from("hw_assignments").insert({ title:$("#ji_t", d).value.trim() || "דף עבודה", description:m.description || "", is_open:false, mode, show_results:true, ...set, folder_id: fold === undefined ? (folderId || null) : fold }).select("id,folder_id").single();
+    const { data:a, error } = await sb.from("hw_assignments").insert({ title:$("#ji_t", d).value.trim() || "דף עבודה", description:m.description || "", is_open:false, mode, show_results:true, ...set, folder_id: shelf }).select("id,folder_id").single();
     if(error){ b.disabled = false; b.textContent = "שמירה כטיוטה"; return toast(error.message); }
     if(qs.length){ const r = await sb.from("hw_questions").insert(qs.map((q, i) => ({ assignment_id:a.id, position:i+1, prompt:q.prompt, kind:q.kind, choices:q.choices, answer:q.answer, points:q.points, figure:q.figure||null, topic:q.topic||null, hint:q.hint||null, hint_penalty:q.hint_penalty||0, solution:q.solution||null, params:q.kind==="number" && q.answer.formula ? q.params : null })));
       if(r.error){ await sb.from("hw_assignments").delete().eq("id", a.id); b.disabled = false; b.textContent = "שמירה כטיוטה"; return toast("השמירה נכשלה: " + r.error.message); } }
     const cm = clsMatch(m); if(cm) await sb.from("hw_assignment_classes").insert({ assignment_id:a.id, class_id:cm.id });
     try{ sessionStorage.setItem("hw-wiz-m-" + a.id, "json"); sessionStorage.setItem("hw-wiz-" + a.id, fx.length ? "2" : "4"); if(fx.length) sessionStorage.setItem("hw-json-fix-" + a.id, JSON.stringify(fx)); }catch(_){}
-    if(a.folder_id){ window.AVIEW = "mine"; (window.FOPEN || (window.FOPEN = new Set())).add(a.folder_id); }
     d.close(); toast(fx.length ? `נשמר כטיוטה. השלימו תשובה ל-${fx.length} שאלות` : `נשמרו ${qs.length} שאלות כטיוטה`);
     go("#/teacher/a/" + a.id + (fx.length ? "?tab=questions" : ""));
   };
@@ -4285,7 +4200,7 @@ function tabSettings(part){
     <p class="muted tiny" id="s_mode_d" style="margin:6px 0 0"></p>
     <label class="f">כיתות ${aState(A)==="draft" || A._new ? `<span class="muted">לא חובה עכשיו. בלי כיתה זה דף עבודה פרטי, ושולחים לכיתה בסוף</span>` : ""}</label>
     ${CL.length ? CL.map(c=>`<label class="chk" style="margin:6px 0"><input type="checkbox" class="s_cls" value="${c.id}" ${ACL.includes(c.id)?"checked":""}><span>${esc(c.name)}</span></label>`).join("") : `<p class="muted small">אין עדיין כיתות.</p>`}
-    <label class="f" for="s_fold">תיקייה ב"המאגר שלי" <span class="muted">לא חובה, רק אתם רואים</span></label><select id="s_fold"><option value="${esc(A.folder_id||"")}">טוען…</option></select>
+    <label class="chk mine" style="margin:6px 0"><input type="checkbox" id="s_mine" ${A.folder_id || A._mine ? "checked" : ""}><span><b>המאגר שלי</b> <span class="muted small">רק אתם רואים. לא נשלח לתלמידים</span></span></label>
     <label class="f" for="s_desc">הוראות לתלמידים <span class="muted">לא חובה</span></label><textarea id="s_desc">${esc(A.description||"")}</textarea>
     </div><div data-part="settings">
     <div class="grid2" style="gap:0 16px">
@@ -4306,14 +4221,14 @@ function tabSettings(part){
   const desc = { homework:"הגשה עם ציון שנכנס לממוצע.", exam:"עם שעון. השעון מתחיל כשהתלמיד לוחץ התחלה, ובסוף הזמן התשובות נשלחות לבד.", practice:"בלי ציון בממוצע, בלי הגבלת ניסיונות, ותמיד מראה תשובות." };
   const drawMode = () => { $$("#s_mode button").forEach(b=>b.classList.toggle("on", b.dataset.m===mode)); $("#s_mode_d").textContent = desc[mode]; $("#s_tl_w").style.display = mode==="exam" ? "" : "none"; };
   $$("#s_mode button").forEach(b => b.onclick = () => { mode = b.dataset.m; if(mode==="exam" && !$("#s_tl").value) $("#s_tl").value = 45; drawMode(); });
-  drawMode(); fillFolderSelect($("#s_fold"), A.folder_id || null);
+  drawMode();
   if(part){ $$("[data-part]", el).forEach(x => x.hidden = x.dataset.part !== part); $("#s_saver").hidden = true; $("#s_more").hidden = true; if(part === "settings") $("#s_due_w").hidden = true; }
   const save = el._save = async (quiet) => {
     const iso = id => $(id).value ? new Date($(id).value).toISOString() : null;
     const upd = { title:$("#s_title").value.trim()||"משימה ללא שם", description:$("#s_desc").value, mode, opens_at:iso("#s_open"), due_at:iso("#s_due"),
       max_attempts: $("#s_att").value? +$("#s_att").value : null, weight:+$("#s_w").value, time_limit_min: mode==="exam" && $("#s_tl").value ? Math.max(1,+$("#s_tl").value) : null,
       shuffle:$("#s_shuf").checked, reroll:$("#s_reroll").checked, show_results:$("#s_show").checked };
-    const fold = folderOf($("#s_fold")); if(fold !== undefined) upd.folder_id = fold;
+    if($("#s_mine")){ const on = $("#s_mine").checked; if(on !== !!A.folder_id) upd.folder_id = on ? await myShelf() : null; }
     const { error } = await sb.from("hw_assignments").update(upd).eq("id",A.id);
     if(error){ toast(error.message); return false; }
     const want = $$(".s_cls:checked").map(x=>x.value), add = want.filter(x=>!ACL.includes(x)), del = ACL.filter(x=>!want.includes(x));
