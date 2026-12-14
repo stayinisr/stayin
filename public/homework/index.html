@@ -996,13 +996,17 @@ function fillVals(t, vals){ let s = String(t ?? "");
   s = s.replace(/\{=([^{}]{1,200})\}/g, (_, ex) => { const v = evalFormula(ex, vals||{}); return v == null ? "?" : String(Math.round(v*1e4)/1e4); });
   for(const [k,v] of Object.entries(vals||{})) s = s.split("{"+k+"}").join(String(v)); return s; }
 function evalFormula(f, vals){
-  let e = String(f||"").toLowerCase();
-  for(const k of Object.keys(vals||{}).sort((a,b)=>b.length-a.length)) e = e.replace(new RegExp("\\b"+k.toLowerCase()+"\\b","g"), "("+vals[k]+")");
+  /* variables are case-sensitive (D and d are different); same rule as the server's hw_eval */
+  const ks = Object.keys(vals||{}).filter(k => /^[A-Za-z]\w{0,11}$/.test(k)).sort((a,b)=>b.length-a.length);
+  let e = String(f||"");
+  for(const k of ks) e = e.replace(new RegExp("\\b"+k+"\\b","g"), "("+vals[k]+")");
+  e = e.toLowerCase();
+  for(const k of ks) e = e.replace(new RegExp("\\b"+k.toLowerCase()+"\\b","g"), "("+vals[k]+")");
   e = e.replace(/π/g,"pi");
   const chk = e.replace(/\b(sqrt|abs|sin|cos|tan|radians|degrees|ln|log|exp|power|round|pi)\b/g,"");
   if(!/^[0-9.+\-*/()^, ]*$/.test(chk)) return null;
   e = e.replace(/\bpi\b(?!\s*\()/g,"Math.PI").replace(/\bpi\s*\(\s*\)/g,"Math.PI").replace(/\^/g,"**")
-       .replace(/\b(sqrt|abs|sin|cos|tan|exp|round)\b/g,"Math.$1").replace(/\bln\b/g,"Math.log").replace(/\blog\b/g,"Math.log10").replace(/\bpower\b/g,"Math.pow")
+       .replace(/\b(sqrt|abs|sin|cos|tan|exp)\b/g,"Math.$1").replace(/\bround\b/g,"((x,n=0)=>Math.round(x*10**n)/10**n)").replace(/\bln\b/g,"Math.log").replace(/\blog\b/g,"Math.log10").replace(/\bpower\b/g,"Math.pow")
        .replace(/\bradians\b/g,"(x=>x*Math.PI/180)").replace(/\bdegrees\b/g,"(x=>x*180/Math.PI)");
   try{ const r = Function(`"use strict";return (${e})`)(); return Number.isFinite(r) ? Math.round(r*1e10)/1e10 : null; }catch(_){ return null; }
 }
