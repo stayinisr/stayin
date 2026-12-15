@@ -944,7 +944,7 @@ async function copy(text, okMsg){ try{ await navigator.clipboard.writeText(text)
 function ask(html, okLabel="אישור", cancelLabel="ביטול", danger=false){
   return new Promise(res => {
     const d = $("#dlg"); d.className = "";
-    d.innerHTML = `${html}<div class="row" style="margin-top:20px;justify-content:flex-end"><button class="light" data-v="0">${cancelLabel}</button><button class="${danger?"btn-danger":"primary"}" data-v="1">${okLabel}</button></div>`;
+    d.innerHTML = `${html}<div class="row" style="margin-top:20px;justify-content:flex-end">${cancelLabel == null ? "" : `<button class="light" data-v="0">${cancelLabel}</button>`}<button class="${danger?"btn-danger":"primary"}" data-v="1">${okLabel}</button></div>`;
     math(d);
     d.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { d.close(); res(b.dataset.v==="1"); });
     d.oncancel = () => res(false);
@@ -1885,6 +1885,13 @@ function drawContest(el, c){ if(!el || !c?.on) return;
         : `<div class="cbig">${c.pts || 0} נקודות</div><div class="muted small">${c.up ? `עוד ${c.up} נקודות כדי לעלות מקום.` : ""} כל משימה שמוגשת בזמן שווה לפחות 10.</div>`}
       ${c.pts ? `<div class="cparts">${CPARTS.filter(([k]) => c.parts[k]).map(([k, l]) => `<span class="chip">${l}: ${c.parts[k]}</span>`).join("")}</div>` : ""}
       <details style="margin-top:10px"><summary class="small" style="cursor:pointer;font-weight:700">איך מרוויחים נקודות?</summary>${CRULES}<p class="tiny muted" style="margin:6px 0 0">רק את/ה רואה את המקום שלך. הטבלה מתאפסת בתחילת כל חודש.</p></details></div></div>`; }
+/* ---------- re-check every hand-in of a task against its questions as they are now ---------- */
+async function regradeTask(aid, quiet){
+  const { data, error } = await sb.rpc("hw_teacher_regrade", { p_assignment:aid });
+  if(error){ toast("הבדיקה מחדש נכשלה: " + errMsg(error)); return null; }
+  if(!quiet) toast(!data.up && !data.down ? `נבדקו ${data.n} הגשות. אף ציון לא השתנה` : `נבדקו ${data.n} הגשות: ${data.up ? `${data.up} ציונים עלו` : ""}${data.up && data.down ? ", " : ""}${data.down ? `${data.down} ירדו` : ""}`);
+  return data;
+}
 /* ---------- question reports: a student flags a problem in a question, the teacher sees it under "דורש טיפול" ---------- */
 const QREASON = { answer:"התשובה הנכונה נראית לי שגויה", unclear:"השאלה לא ברורה", figure:"בעיה בשרטוט", other:"בעיה אחרת" };
 const QREASON_T = { answer:"לדעתו/ה התשובה הנכונה שגויה", unclear:"השאלה לא ברורה", figure:"בעיה בשרטוט", other:"בעיה אחרת" };
@@ -2464,7 +2471,7 @@ async function openSBell(){
 }
 /* shared teacher data */
 async function loadAll(){
-  const [c, s, a, sub, q, rp, ex, xr, qr] = await Promise.all([
+  const [c, s, a, sub, q, rp, ex, xr, qr, sus] = await Promise.all([
     sb.from("hw_classes").select(CL_COLS).order("created_at"),
     sb.from("hw_students").select("id,class_id,display_name,username,created_at,teacher_note,email,claimed_at").order("display_name"),
     sb.from("hw_assignments").select("id,title,is_open,opens_at,opened_at,reviewed_at,due_at,created_at,mode,weight,time_limit_min,show_results,folder_id,hw_assignment_classes(class_id)").order("created_at",{ascending:false}),
@@ -2473,7 +2480,8 @@ async function loadAll(){
     sb.from("hw_claim_reports").select("id,student_id,note,created_at,kind").eq("resolved", false).order("created_at"),
     sb.rpc("hw_teacher_ext_all"),
     sb.rpc("hw_teacher_ext_list"),
-    sb.from("hw_q_reports").select("id,question_id,assignment_id,student_id,reason,note,created_at").eq("resolved", false).order("created_at")
+    sb.from("hw_q_reports").select("id,question_id,assignment_id,student_id,reason,note,created_at").eq("resolved", false).order("created_at"),
+    sb.rpc("hw_teacher_suspects")
   ]);
   const err = c.error || s.error || a.error || sub.error || q.error; if(err) throw err;
   const D = { classes:c.data, students:s.data, assignments:a.data, subs:sub.data, questions:q.data, reports:rp.data||[] };
@@ -2484,6 +2492,7 @@ async function loadAll(){
   D.asgFor = cid => D.assignments.filter(a => a.hw_assignment_classes.some(x=>x.class_id===cid));
   D.studentsOf = cid => D.students.filter(s => s.class_id===cid);
   D.xreq = xr?.data || []; D.qreps = qr?.data || [];
+  { let hid = []; try{ hid = JSON.parse(localStorage.getItem("hw-sus-ok") || "[]"); }catch(_){} D.suspects = (sus?.data || []).filter(x => !hid.includes(x.qid) && !D.qreps.some(r => r.question_id === x.qid)); }
   D.ext = {}; (ex?.data||[]).forEach(e => { D.ext[e.assignment_id+"|"+e.student_id] = e.until; });
   /* a published graded task whose (personal) deadline passed with no submission counts as 0, but only for a student who was in the class before it was due */
   D.isMissed = (st, a) => { if(a.mode==="practice" || !a.due_at || (!a.is_open && !a.opened_at) || D.last[st.id+"|"+a.id]) return false;
@@ -2733,6 +2742,9 @@ function tabOverview(D){
   const qrepL = Object.entries(qgroups).map(([qid, rs]) => { const a = D.assignments.find(x => x.id === rs[0].assignment_id); if(!a) return ""; const last = rs[rs.length-1], st = D.students.find(x => x.id === last.student_id);
     const qn = D.questions.filter(x => x.assignment_id === a.id).findIndex(x => x.id === qid) + 1;
     return `<div class="alert-row" data-qr="${qid}"><span class="sq" style="background:var(--warn,#E8A10B)"></span><div class="grow"><div style="font-weight:800">דיווח על שאלה${qn ? " " + qn : ""} ב"${esc(a.title)}"</div><div class="tiny muted">${esc(st?.display_name || "תלמיד")}${rs.length > 1 ? ` ועוד ${rs.length - 1}` : ""}: ${QREASON_T[last.reason]}${last.note ? `, "${esc(last.note.slice(0, 80))}"` : ""}</div></div>${IC.chev}</div>`; }).filter(Boolean);
+  const susL = (D.suspects || []).map(x => { const a = D.assignments.find(y => y.id === x.aid); if(!a) return ""; const qn = D.questions.filter(y => y.assignment_id === a.id).findIndex(y => y.id === x.qid) + 1;
+    return `<div class="alert-row" data-sus="${x.qid}"><span class="sq" style="background:var(--warn,#E8A10B)"></span><div class="grow"><div style="font-weight:800">שאלה${qn ? " " + qn : ""} ב"${esc(a.title)}": ${x.wrong} מתוך ${x.n} טעו</div><div class="tiny muted">כדאי לוודא שהתשובה שמוגדרת נכונה</div></div>${IC.chev}</div>`; }).filter(Boolean);
+  qrepL.push(...susL);
   const todoL = D.reports.map(r=>{ const st = D.students.find(x=>x.id===r.student_id); if(!st) return ""; return `<div class="alert-row" data-rep="${r.id}"><span class="sq" style="background:var(--bad)"></span><div class="grow">${r.kind==="lock" ? `<div style="font-weight:800">החשבון של ${esc(st.display_name)} ננעל</div><div class="tiny muted">${esc(cname[st.class_id]||"")}: ${esc(r.note||"הרבה ניסיונות שגויים לקוד הסודי")}. התלמיד יכול לאפס דרך המייל, או שתאפסו לו בדף התלמיד.</div>` : `<div style="font-weight:800">${esc(st.display_name)} דיווח שמישהו אחר נכנס לחשבון</div><div class="tiny muted">${esc(cname[st.class_id]||"")}: נרשם עם <span class="ltr">${esc(st.email||"ללא מייל")}</span>${r.note?`, "${esc(r.note)}"`:""}</div>`}</div>${IC.chev}</div>`; }).filter(Boolean);
   active.filter(a=>aState(a)==="active" && a.due_at && new Date(a.due_at)-new Date() < 2*864e5).forEach(a => { const miss = stsOf(a).filter(s=>!D.last[s.id+"|"+a.id]); if(!miss.length) return;
     todoL.push(`<div class="alert-row" data-href="#/teacher/a/${a.id}?tab=results"><span class="sq" style="background:var(--warn,#E8A10B)"></span><div class="grow"><div style="font-weight:800">${miss.length} עוד לא הגישו את "${esc(a.title)}"</div><div class="tiny muted">נגמרת ${relDue(a.due_at).replace(/^נסגר[תה]? ?/,"")}: ${miss.slice(0,3).map(s=>esc(s.display_name)).join(", ")}${miss.length>3?" ועוד":""}</div></div>${IC.chev}</div>`); });
@@ -2800,6 +2812,7 @@ function tabOverview(D){
   $$("[data-xzero]", $("#tab")).forEach(b => b.onclick = async () => { if(!(await ask(`<h2>לסגור עם 0?</h2><p>המשימה של ${esc(b.dataset.n)} תיסגר והציון יישאר 0.</p>`, "סגירה עם 0", "ביטול"))) return; if(await decide(b.dataset.xzero, "zero")){ toast("נסגר עם 0"); reload(); } });
   $$("[data-nudge]", $("#tab")).forEach(b => b.onclick = () => openNudge(D, D.assignments.find(x=>x.id===b.dataset.nudge)));
   $$("[data-qr]", $("#tab")).forEach(el => el.onclick = () => openQReports(D, el.dataset.qr, () => tabOverview(D)));
+  $$("[data-sus]", $("#tab")).forEach(el => el.onclick = () => openSuspect(D, el.dataset.sus, () => tabOverview(D)));
   $("#bkp").onclick = () => exportMyData(D);
   if(TEACHER?.is_admin) Promise.all([sb.rpc("hw_admin_bank", { p_status:"pending" }), sb.rpc("hw_admin_bank", { p_status:"flagged" })]).then(([p, f]) => {
     const n = (p.data?.length||0) + (f.data?.length||0), box = $("#todol"); if(!n || !box) return; $("#todoc").hidden = false;
@@ -2825,6 +2838,24 @@ async function openQReports(D, qid, after){
   $("#qr_x", d).onclick = () => d.close();
   $("#qr_ok", d).onclick = async () => { if(await resolve()){ d.close(); toast("סומן כטופל"); after?.(); } };
   if($("#qr_edit", d)) $("#qr_edit", d).onclick = async () => { if(await resolve()){ d.close(); try{ sessionStorage.setItem("hw-qfocus", qid); }catch(_){} go(`#/teacher/a/${a.id}?tab=questions`); } };
+}
+/* a question most students got wrong: show the answer key next to the most common wrong answers */
+async function openSuspect(D, qid, after){
+  const x = (D.suspects || []).find(y => y.qid === qid); if(!x) return;
+  const a = D.assignments.find(y => y.id === x.aid);
+  const { data:q } = await sb.from("hw_questions").select("*").eq("id", qid).single(); if(!q) return;
+  const qn = D.questions.filter(y => y.assignment_id === a.id).findIndex(y => y.id === qid) + 1;
+  const d = sheet(`<h2>שאלה${qn ? " " + qn : ""}: ${x.wrong} מתוך ${x.n} טעו</h2><p class="muted small" style="margin:0 0 12px">"${esc(a.title)}". כשרוב הכיתה טועה, לפעמים התשובה שמוגדרת היא השגויה.</p>
+    <div class="card flat" style="margin:0"><div class="bd"><div class="prompt">${esc(q.prompt)}</div>${figHtml(q.figure)}${q.choices ? `<div class="small" style="margin-top:6px">${q.choices.map((c, j) => `<div>${HEB[j]}. <span class="prompt">${esc(c)}</span></div>`).join("")}</div>` : ""}
+      <div class="small" style="margin-top:8px;color:var(--ok);font-weight:800">התשובה שמוגדרת: <bdi>${esc(answerText(q))}</bdi></div>
+      ${(x.top || []).length ? `<div class="small" style="margin-top:6px"><b>התשובות השגויות הנפוצות:</b> ${x.top.map(g => `<bdi class="chip">${esc(givenText(q, g))}</bdi>`).join(" ")}</div>` : ""}</div></div>
+    <div style="display:grid;gap:10px;margin-top:16px"><button type="button" class="primary" id="su_edit">לעריכת השאלה</button><button type="button" class="light" id="su_ok">התשובה נכונה, להסתיר</button><button type="button" class="ghost" id="su_x">סגירה</button></div>
+    <p class="tiny muted" style="margin:10px 0 0">אחרי תיקון התשובה האתר יציע לבדוק מחדש את כל ההגשות.</p>`, true);
+  math(d);
+  const hide = () => { let h = []; try{ h = JSON.parse(localStorage.getItem("hw-sus-ok") || "[]"); }catch(_){} h.push(qid); try{ localStorage.setItem("hw-sus-ok", JSON.stringify(h.slice(-300))); }catch(_){} D.suspects = D.suspects.filter(y => y.qid !== qid); };
+  $("#su_x", d).onclick = () => d.close();
+  $("#su_ok", d).onclick = () => { hide(); d.close(); after?.(); };
+  $("#su_edit", d).onclick = () => { hide(); d.close(); try{ sessionStorage.setItem("hw-qfocus", qid); }catch(_){} go(`#/teacher/a/${a.id}?tab=questions`); };
 }
 function pickUntil(name){ return new Promise(res => {
   const at = n => { const d = new Date(); d.setDate(d.getDate()+n); d.setHours(22,0,0,0); return d; };
@@ -3503,9 +3534,11 @@ async function tabResults(){
           ${Q.map(q=>{ const x=(s.results||[]).find(z=>z.question_id===q.id); return `<td class="c" title="${esc(x?.given??"")}">${!x?"–":x.correct?'<span class="yes">✓</span>':'<span class="no">✗</span>'}</td>`; }).join("")}
           <td class="muted tiny">${fmtDate(s.created_at)}</td><td style="white-space:nowrap">${adjCell(r)}<button class="ghost danger sm" data-del="${esc(r.key)}">איפוס</button></td></tr>`; }).join("")}</tbody>
       </table></div>
-      <div class="bd" style="padding-top:10px"><p class="muted tiny" style="margin:0">לחיצה על שורה פותחת את ההגשה: תשובות, תיקון ציון והערה לתלמיד. "איפוס" מוחק את ההגשה כדי שהתלמיד יוכל להגיש מחדש.</p></div>
+      <div class="bd" style="padding-top:10px"><div class="row" style="justify-content:flex-end;margin-bottom:8px"><button type="button" class="ghost sm" id="regr" title="אחרי תיקון של תשובה בשאלה">בדיקה מחדש של כל ההגשות</button></div><p class="muted tiny" style="margin:0">לחיצה על שורה פותחת את ההגשה: תשובות, תיקון ציון והערה לתלמיד. "איפוס" מוחק את ההגשה כדי שהתלמיד יוכל להגיש מחדש.</p></div>
     </div>`;
   math(el);
+  if($("#regr")) $("#regr").onclick = async () => { if(!(await ask(`<h2>לבדוק מחדש את כל ההגשות?</h2><p class="muted">כל ההגשות ייבדקו לפי השאלות כמו שהן עכשיו. מתאים אחרי תיקון של תשובה שגויה. הציונים הקודמים נשמרים בגיבוי.</p>`, "בדיקה מחדש", "ביטול"))) return;
+    const b = $("#regr"); b.disabled = true; b.textContent = "בודק…"; if(await regradeTask(A.id)) tabResults(); else { b.disabled = false; b.textContent = "בדיקה מחדש של כל ההגשות"; } };
   $("#sort").value = sortBy; $("#sort").onchange = e => { sortBy = e.target.value; tabResults(); };
   const cm = $("#cpmiss"); if(cm) cm.onclick = () => copy(missing.map(r=>r.name).join("\n"), `הועתקו ${missing.length} שמות`);
   const cs = $("#cpsum"); if(cs) cs.onclick = () => copy([`סיכום: ${A.title}`, `הגישו ${done.length} מתוך ${rows.length}. ממוצע ${avg ?? "–"}.`,
@@ -4105,6 +4138,7 @@ async function importJson(){
 }
 /* mode: undefined = the full toolbar (a published task); "ai" | "json" | "manual" | "bank" = one way of building, inside the step-by-step builder */
 function tabQuestions(mode){
+  window.QSNAP = Q.filter(q => !q._new).map(q => [q.id, JSON.stringify([q.kind, q.answer, q.choices, q.params])]);
   const el = $("#tab"), toBank = "store('hw-copy-target', A.id); go('#/teacher?tab=b')";
   const bar = !mode ? `<div class="qadd"><button class="primary" id="imp">בנייה עם AI</button><button class="light" id="add">בנייה ידנית</button><button class="light" onclick="${toBank}">מהמאגר</button></div>`
     : mode === "ai" ? `<div class="qbar" id="qbar"><button class="light" id="imp">+ עוד שאלות עם AI</button></div>`
@@ -4195,7 +4229,16 @@ function tabQuestions(mode){
   $("#save").onclick = async () => {
     const bad = Q.findIndex(q => !q.prompt.trim() || (q.kind==="number" && !q.answer.formula && (q.answer.value===""||isNaN(Number(q.answer.value)))) || (q.kind==="number" && q.answer.formula && qValue(q)==null) || (q.kind==="choice" && (q.choices||[]).length<2) || (q.kind==="multi" && ((q.choices||[]).length<2 || !(q.answer.indices||[]).length)) || (q.kind==="text" && !(q.answer.accepted||[]).length));
     if(bad>=0){ toast(`בשאלה ${bad+1} חסר משהו: נוסח, תשובה נכונה, נוסחה תקינה או אפשרויות`); $$(".qedit")[bad]?.scrollIntoView({behavior:"smooth",block:"center"}); return; }
-    $("#save").disabled = true; $("#save").textContent = "שומר…";
+    $("#save").disabled = true; $("#save").textContent = "בודק נוסחאות…";
+    /* the server grades: make sure it can compute every formula for every value its numbers can take */
+    for(let i = 0; i < Q.length; i++){ const q = Q[i]; if(q.kind !== "number" || !q.answer.formula) continue;
+      const { data:fc } = await sb.rpc("hw_formula_check", { p_formula:q.answer.formula, p_params:normParams(q.params) || {} });
+      if(fc && !fc.ok){ $("#save").disabled = false; $("#save").textContent = "שמירה";
+        const at = fc.bad && Object.keys(fc.bad).length ? ` כש-${Object.entries(fc.bad).map(([k, v]) => `${k}=${v}`).join(", ")}` : "";
+        $$(".qedit")[i]?.scrollIntoView({ behavior:"smooth", block:"center" });
+        return ask(`<h2>הנוסחה בשאלה ${i+1} לא מחושבת</h2><p>הבודק לא מצליח לחשב את התשובה${at}. כך כל תשובה של תלמיד תיפסל.</p><p class="muted small">בדקו את הנוסחה: סוגריים, שמות המשתנים (אות גדולה וקטנה הן משתנים שונים) או חלוקה באפס בטווח המספרים.</p>`, "הבנתי", null); } }
+    $("#save").textContent = "שומר…";
+    const before = JSON.stringify(Object.fromEntries((window.QSNAP || []).map(x => [x[0], x[1]])));
     try{
       if(removed.length){ const { error } = await sb.from("hw_questions").delete().in("id", removed); if(error) throw error; }
       const rows = Q.map((q,i)=>{ let ans = q.answer;
@@ -4207,6 +4250,12 @@ function tabQuestions(mode){
       for(const t of [...new Set(toShare.map(q=>q._share))]){ try{ shared += await bankShare(toShare.filter(q=>q._share===t).map(q=>q.id), t); }catch(e){ toast("השיתוף למאגר נכשל: "+e.message); } }
       toShare.forEach(q=>delete q._share);
       toast(shared ? `השאלות נשמרו. ${shared} נשלחו לבדיקת המאגר המשותף` : "השאלות נשמרו");
+      /* an answer changed in a task that already has hand-ins: offer to re-check them */
+      const snapNow = Q.map(q => [q.id, JSON.stringify([q.kind, q.answer, q.choices, q.params])]);
+      const changed = (window.QSNAP || []).some(([id, v]) => { const n = snapNow.find(x => x[0] === id); return n && n[1] !== v; });
+      window.QSNAP = snapNow;
+      if(changed && !A._new){ const { count } = await sb.from("hw_submissions").select("id", { count:"exact", head:true }).eq("assignment_id", A.id);
+        if(count && await ask(`<h2>לבדוק מחדש ${count} הגשות?</h2><p class="muted">שיניתם תשובה בשאלה של משימה שכבר הגישו לה. אפשר לבדוק את כל ההגשות לפי השאלות המעודכנות. הציונים הקודמים נשמרים בגיבוי.</p>`, "בדיקה מחדש", "לא עכשיו")) await regradeTask(A.id); }
     }catch(e){ toast("השמירה נכשלה: "+e.message); $("#save").disabled=false; }
     $("#save").textContent = "שמירה";
   };
