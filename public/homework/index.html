@@ -755,6 +755,11 @@
   @media print{ .ansline{border-bottom:1px solid #000!important} }
   .xprev{margin-top:8px;padding:8px 12px;background:var(--soft);border:1px solid var(--line);font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .xprev .katex{font-size:1.05em}
+  .atabs button{white-space:nowrap;padding-inline:4px}
+  .acnt{display:inline-block;min-width:18px;font-size:12px;opacity:.75}
+  .agrp{margin-top:18px}
+  .agh{font-size:15px;margin:0;display:flex;gap:6px;align-items:baseline}
+  .agh .muted{font-size:13px;font-weight:400}
   /* monthly contest */
   .contest h2{display:flex;align-items:center;gap:8px}
   .contest h2 svg{color:var(--sun,#E8A10B)}
@@ -1638,7 +1643,9 @@ async function studentHome(){
   const canDo = a => a.is_open && !isPast(a.due_at) && (a.max_attempts==null || a.attempts < a.max_attempts);
   const todo = d.assignments.filter(a => !a.attempts && canDo(a) && a.mode!=="practice").sort((x,y)=>new Date(x.due_at||"2100")-new Date(y.due_at||"2100"));
   const practice = d.assignments.filter(a => a.mode==="practice" && a.is_open);
-  const rest = d.assignments.filter(a => !todo.includes(a) && !practice.includes(a));
+  const missed = d.assignments.filter(a => a.missed && (!a.ext || ["invited","pending"].includes(a.ext.st)));
+  const when = a => new Date(a.last?.at || a.due_at || 0).getTime();
+  const rest = d.assignments.filter(a => !todo.includes(a) && !practice.includes(a) && !missed.includes(a)).sort((x,y)=>when(y)-when(x));
   const modeChip = a => a.mode==="exam" ? `<span class="chip ink">מבחן${a.time_limit_min?` · ${a.time_limit_min} דק׳`:""}</span>` : "";
   const todoRow = a => `<div class="r" data-id="${a.id}">${dateTile(a.due_at)}
       <div class="grow"><div class="t">${esc(a.title)}</div><div class="sub">${a.questions} שאלות${a.due_at?`, <b style="color:var(--ink)">${relDue(a.due_at)}</b>`:""}</div></div>
@@ -1664,18 +1671,22 @@ async function studentHome(){
       : `<div class="hero"><h1>שלום ${hi}</h1><div class="muted">${esc(d.class)}</div>
         <div class="nsub" style="margin-top:12px"><b>אין משימות פתוחות.</b> משימה חדשה תופיע כאן ברגע שהמורה יפרסם אותה.</div>${st.submitted?statLine:""}</div>`; })()}
     <div class="cols"><div>
-    ${(() => { const m = d.assignments.filter(a => a.missed && (!a.ext || ["invited","pending"].includes(a.ext.st))); return m.length ? `<div class="card key endcard" id="missc"><div class="hd"><h2>לא הוגשו</h2><span class="chip sun">${m.length}</span></div>${m.map(a=>`<div class="endrow"><div style="font-weight:800">${esc(a.title)}</div><div class="tiny muted">הסתיימה ${a.due_at?dm(a.due_at):""}</div>${extBox(a)}</div>`).join("")}</div>` : ""; })()}
     ${todo.length?`<div class="card"><div class="hd"><h2>לביצוע</h2><span class="muted small">${todo.length}</span></div>
       <div class="rows">${todo.map(todoRow).join("")}</div></div>`:""}
+    ${missed.length ? `<div class="card key endcard" id="missc"><div class="hd"><h2>לא הוגשו</h2><span class="chip sun">${missed.length}</span></div>${missed.map(a => { const pend = a.ext?.st === "pending", open = a.ext?.st === "invited";
+      return `<div class="endrow mrow"><div class="row" style="gap:10px;align-items:center"><div class="grow"><div style="font-weight:800">${esc(a.title)}</div><div class="tiny muted">הסתיימה ${a.due_at?dm(a.due_at):""}</div></div>${pend ? `<span class="chip">ממתין לתשובת המורה</span>` : open ? "" : `<button type="button" class="light sm" data-mx>מה אפשר לעשות?</button>`}</div>${pend ? "" : `<div class="mxb"${open ? "" : " hidden"}>${extBox(a)}</div>`}</div>`; }).join("")}</div>` : ""}
+    ${rest.length ? `<div class="card"><div class="hd"><h2>הוגשו וציונים</h2><span class="muted small">${rest.length}</span></div><div class="rows" id="donel">${rest.slice(0, 5).map(doneRow).join("")}</div>${rest.length > 5 ? `<div class="bd" style="padding-top:8px"><button type="button" class="ghost sm" id="doneall">הצגת כל ההגשות (${rest.length})</button></div>` : ""}</div>` : ""}
     ${practice.length?`<div class="card"><div class="hd"><h2>תרגול חופשי</h2><span class="muted small">בלי ציון, כמה פעמים שרוצים</span></div><div class="rows">${practice.map(a=>`<div class="r" data-id="${a.id}"><div class="date none"><b>∞</b><span>תרגול</span></div><div class="grow"><div class="t">${esc(a.title)}</div><div class="sub">${a.questions} שאלות${a.attempts?`, תורגל ${a.attempts} פעמים`:""}</div></div><div class="end">${a.last&&a.last.score!=null?gbadge(pct(a.last.score,a.last.max)):""}${IC.chev}</div></div>`).join("")}</div></div>`:""}
-    ${rest.length ? `<div class="card"><div class="hd"><h2>הוגשו וציונים</h2></div><div class="rows">${rest.map(doneRow).join("")}</div></div>` : ""}
     </div><aside>
     <div id="contestc"></div>
     ${d.announcements.length?`<div class="card"><div class="hd"><h2>הודעות מהמורה</h2></div>${d.announcements.slice(0,3).map(n=>`<div class="ann"><div class="prompt">${esc(n.body)}</div><div class="tiny">${fmtDate(n.at)}</div></div>`).join("")}</div>`:""}
     ${(d.topics||[]).length?`<div class="card"><div class="hd"><h2>כדאי לחזק</h2><button class="ghost sm" onclick="go('#/progress')">הכול</button></div><div class="bd"><div class="bars">${d.topics.slice(0,3).map(t=>{ const p = pct(t.ok,t.total); return `<div class="b"><span class="name">${esc(t.topic)}</span><div class="meter ${band(p)}"><i style="width:${p}%"></i></div><span class="v">${p}%</span></div>`; }).join("")}</div></div></div>`:""}
     ${d.mistakes?`<div class="card"><div class="bd"><div class="row"><div class="grow"><b>${d.mistakes} שאלות לתרגול חוזר</b><div class="muted small">שאלות עם טעות, בלי ציון</div></div><button class="primary sm" onclick="go('#/mistakes')">לתרגול</button></div></div></div>`:""}
     </aside></div>`;
-  $$(".r[data-id]").forEach(el => { if(el.dataset.off!=="true") el.onclick = () => go("#/s/"+el.dataset.id); });
+  const bindOpen = root => $$(".r[data-id]", root).forEach(el => { if(el.dataset.off!=="true") el.onclick = () => go("#/s/"+el.dataset.id); });
+  bindOpen(app());
+  $$("[data-mx]").forEach(b => b.onclick = () => { const box = b.closest(".mrow").querySelector(".mxb"); box.hidden = !box.hidden; b.textContent = box.hidden ? "מה אפשר לעשות?" : "סגירה"; });
+  const da = $("#doneall"); if(da) da.onclick = () => { $("#donel").innerHTML = rest.map(doneRow).join(""); bindOpen($("#donel")); da.parentElement.remove(); };
   const gn = $("#gonext"); if(gn) gn.onclick = () => go("#/s/"+$(".hero.next").dataset.id);
   bindExt(app(), () => studentHome());
   rpcS("hw_student_contest", {}).then(c => drawContest($("#contestc"), c)).catch(() => {});
@@ -2988,20 +2999,21 @@ async function backupAll(){
 function tabAssignments(D){
   const cname = Object.fromEntries(D.classes.map(c=>[c.id,c.name]));
   const status = aChip;
-  const row = a => {
-    const sts = a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id));
+  const row = (a, cid) => {
+    const sts = cid ? D.studentsOf(cid) : a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id));
     const n = sts.filter(s=>D.last[s.id+"|"+a.id]).length, p = sts.length ? pct(n, sts.length) : 0;
     const qn = D.questions.filter(q=>q.assignment_id===a.id).length;
     const draft = true; /* every task can be swiped to delete; the confirmation says what will be lost */
     return `${draft?`<div class="swrap" data-did="${a.id}"><button type="button" class="swdel" tabindex="-1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>מחיקה</button>`:""}<div class="r" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}
       <div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div>
-        <div class="sub">${a.hw_assignment_classes.length?esc(a.hw_assignment_classes.map(x=>cname[x.class_id]).join(", ")):a.folder_id?`<span>המאגר שלי</span>`:'<span style="color:var(--bad)">לא משויכת לכיתה</span>'}, ${qn} שאלות</div></div>
-      <div class="end"><div class="hide-m" style="width:110px">${aState(a)==="active"||aState(a)==="ended"?`<div class="tiny muted">${n} מתוך ${sts.length} הגישו</div><div class="meter" style="margin-top:5px"><i style="width:${p}%"></i></div>`:""}</div>${status(a)}${IC.chev}</div></div>${draft?`<button type="button" class="ghost sm dtrash" data-dt="${a.id}" aria-label="מחיקת המשימה">מחיקה</button></div>`:""}`;
+        <div class="sub">${[a.due_at ? (isPast(a.due_at) ? "הסתיימה " : "עד ") + dm(a.due_at) : "", sts.length && aState(a) !== "draft" ? `הגישו ${n}/${sts.length}` : "", `${qn} שאלות`, !a.hw_assignment_classes.length && !a.folder_id ? '<span style="color:var(--bad)">לא משויכת לכיתה</span>' : ""].filter(Boolean).join(" · ")}</div></div>
+      <div class="end"><div class="hide-m" style="width:110px">${aState(a)==="active"||aState(a)==="ended"?`<div class="tiny muted">${n} מתוך ${sts.length} הגישו</div><div class="meter" style="margin-top:5px"><i style="width:${p}%"></i></div>`:""}</div>${["sched","closed"].includes(aState(a)) ? status(a) : ""}${IC.chev}</div></div>${draft?`<button type="button" class="ghost sm dtrash" data-dt="${a.id}" aria-label="מחיקת המשימה">מחיקה</button></div>`:""}`;
   };
   $("#tab").innerHTML = `
     ${!D.classes.length ? `<div class="note">כדי שתלמידים יוכלו להצטרף, צרו קודם כיתה בלשונית "כיתות".</div>` : ""}
     <div class="row" style="margin-top:16px"><input id="fq" type="text" class="grow" placeholder="חיפוש משימה" style="max-width:320px"><select id="fc" style="width:auto"><option value="">כל הכיתות</option>${D.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__mine">המאגר שלי</option></select></div>
-    <div class="card"><div class="rows" id="alist"></div></div>
+    <div class="seg atabs" id="atabs" role="tablist" style="margin-top:12px"></div>
+    <div id="alist"></div>
     <p class="tiny muted touch-only" id="swhint" hidden>כדי למחוק משימה, החליקו את השורה שלה ימינה.</p>`;
   if(window.AFILT){ $("#fc").value = window.AFILT; window.AFILT = null; }
   const redraw = () => draw();
@@ -3026,10 +3038,35 @@ function tabAssignments(D){
     $$("[data-dt]", root).forEach(b => b.onclick = e => { e.stopPropagation(); delDraft(b.dataset.dt); });
     const hint = $("#swhint"); if(hint) hint.hidden = !$(".swrap", $("#tab"));
   };
+  /* status tabs: what needs attention now first; inside a tab, tasks are grouped by class */
+  const TABS = [["active","פעילות"],["ended","הסתיימו"],["practice","תרגול"],["draft","טיוטות"]];
+  const tabOf = a => { const st = aState(a); return st === "draft" ? "draft" : a.mode === "practice" ? "practice" : st === "active" || st === "sched" ? "active" : "ended"; };
+  const tms = d => d ? new Date(d).getTime() : 0;
+  const sorter = { active:(a,b)=>(tms(a.due_at)||9e15)-(tms(b.due_at)||9e15), ended:(a,b)=>tms(b.due_at||b.created_at)-tms(a.due_at||a.created_at), practice:(a,b)=>tms(b.created_at)-tms(a.created_at), draft:(a,b)=>tms(b.created_at)-tms(a.created_at) };
+  let TAB = sessionStorage.getItem("hw-atab");
   const draw = () => {
     const q = $("#fq").value.trim(), c = $("#fc").value;
     const list = D.assignments.filter(a => (!q || a.title.includes(q)) && (!c || (c === "__mine" ? !!a.folder_id : a.hw_assignment_classes.some(x=>x.class_id===c))));
-    $("#alist").innerHTML = list.length ? list.map(row).join("") : c === "__mine" ? `<div class="empty"><b>המאגר שלך ריק</b>בפרטי משימה מסמנים "המאגר שלי" מתחת לכיתות. רק אתם רואים את המשימות שבו.</div>` : `<div class="empty"><b>${D.assignments.length?"לא נמצאו משימות":"עוד אין משימות"}</b>${D.assignments.length?"":"צרו משימה, או שלחו ל-Claude דף עבודה והוא יכניס אותו לכאן."}</div>`;
+    const cnt = Object.fromEntries(TABS.map(([k])=>[k, list.filter(a=>tabOf(a)===k).length]));
+    if(!TAB || !cnt[TAB] && !q) TAB = TABS.find(([k])=>cnt[k])?.[0] || "active";
+    $("#atabs").innerHTML = TABS.map(([k,t])=>`<button type="button" role="tab" data-at="${k}" class="${TAB===k?"on":""}">${t}${cnt[k]?` <span class="acnt">${cnt[k]}</span>`:""}</button>`).join("");
+    $$("[data-at]").forEach(b => b.onclick = () => { TAB = b.dataset.at; sessionStorage.setItem("hw-atab", TAB); draw(); });
+    const items = list.filter(a=>tabOf(a)===TAB).sort(sorter[TAB]);
+    /* groups: one per class (a task given to two classes shows in both, with that class's own count) */
+    const groups = new Map();
+    const put = (key, name, a, cid) => { if(!groups.has(key)) groups.set(key, { name, rows:[] }); groups.get(key).rows.push(row(a, cid)); };
+    items.forEach(a => {
+      const cls = a.hw_assignment_classes.filter(x => !c || c === "__mine" || x.class_id === c);
+      if(cls.length) cls.forEach(x => put(x.class_id, cname[x.class_id] || "כיתה", a, x.class_id));
+      else put(a.folder_id ? "__mine" : "__none", a.folder_id ? "המאגר שלי" : "בלי כיתה", a);
+    });
+    const order = [...D.classes.map(x=>x.id), "__mine", "__none"];
+    const gs = [...groups.entries()].sort((x,y)=>order.indexOf(x[0])-order.indexOf(y[0]));
+    const one = gs.length === 1 && c;
+    const emptyMsg = c === "__mine" && !list.length ? `<div class="empty"><b>המאגר שלך ריק</b>בפרטי משימה מסמנים "המאגר שלי" מתחת לכיתות. רק אתם רואים את המשימות שבו.</div>`
+      : !D.assignments.length ? `<div class="empty"><b>עוד אין משימות</b>צרו משימה, או שלחו ל-Claude דף עבודה והוא יכניס אותו לכאן.</div>`
+      : `<div class="empty"><b>${q ? "לא נמצאו משימות" : {active:"אין משימות פעילות",ended:"אין משימות שהסתיימו",practice:"אין משימות תרגול",draft:"אין טיוטות"}[TAB]}</b></div>`;
+    $("#alist").innerHTML = gs.length ? gs.map(([k,g]) => `<div class="agrp">${one ? "" : `<h3 class="agh">${esc(g.name)} <span class="muted">${g.rows.length}</span></h3>`}<div class="card" style="margin-top:6px"><div class="rows">${g.rows.join("")}</div></div></div>`).join("") : `<div class="card">${emptyMsg}</div>`;
     bindRows($("#alist"));
   };
   $("#fq").oninput = draw; $("#fc").onchange = draw; redraw();
