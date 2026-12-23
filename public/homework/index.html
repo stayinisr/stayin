@@ -769,6 +769,14 @@
   .ovtile.bad b{color:var(--bad)} .ovtile.sun b{color:#B7791F}
   .ovtile.on{border-color:var(--ink);box-shadow:inset 0 -4px 0 var(--pri)}
   .ovp.ovhide{display:none}
+  .calc{max-width:360px;margin:0 auto}
+  .cdisp{margin:12px 0;padding:10px 14px;border:1.5px solid var(--ink);background:var(--soft,#F4F6FB);text-align:right}
+  .cexp{min-height:22px;font-size:16px;color:var(--muted);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .cres{font-size:32px;font-weight:900;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .ckeys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .ckeys button{min-height:48px;padding:0;font-size:18px;font-weight:700;background:#fff;border:1.5px solid var(--line-2);color:var(--ink)}
+  .ckeys button.num{background:var(--soft,#F4F6FB)}
+  .ckeys button.primary{background:var(--pri);color:#fff;border-color:var(--pri)}
   /* monthly contest */
   .contest h2{display:flex;align-items:center;gap:8px}
   .contest h2 svg{color:var(--sun,#E8A10B)}
@@ -1929,6 +1937,41 @@ async function startForm(body, a){
   showForm(body, a);
 }
 let timerInt = null;
+/* a plain scientific calculator for students; trig works in degrees, as in class */
+function calcEval(src){
+  let e = String(src||"").replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-").replace(/,/g,".").replace(/π/g,"p").replace(/√/g,"r").replace(/\s+/g,"");
+  if(!e || !/^[0-9.+\-*/()^prsinctaolgE]*$/.test(e)) return null;
+  e = e.replace(/(\d|\)|p)(?=[(pr]|sin|cos|tan|log|ln)/g, "$1*").replace(/\)(?=\d)/g, ")*");
+  const chk = e.replace(/sin|cos|tan|log|ln/g, "");
+  if(!/^[0-9.+\-*/()^pr]*$/.test(chk)) return null;
+  e = e.replace(/\^/g,"**").replace(/p/g,"Math.PI").replace(/r/g,"Math.sqrt").replace(/sin/g,"S").replace(/cos/g,"C").replace(/tan/g,"T").replace(/log/g,"Math.log10").replace(/ln/g,"Math.log");
+  const open = (e.match(/\(/g)||[]).length - (e.match(/\)/g)||[]).length; if(open > 0) e += ")".repeat(open);
+  try{ const d = Math.PI/180, r = Function("S","C","T",`"use strict";return (${e})`)(x=>Math.sin(x*d), x=>Math.cos(x*d), x=>Math.tan(x*d));
+    if(!Number.isFinite(r)) return null; return +r.toPrecision(10); }catch(_){ return null; }
+}
+function openCalc(onUse){
+  const K = [["sin(","sin"],["cos(","cos"],["tan(","tan"],["√(","√"],["^","xʸ"],
+             ["7"],["8"],["9"],["(","("],[")",")"],
+             ["4"],["5"],["6"],["×"],["÷"],
+             ["1"],["2"],["3"],["+"],["−"],
+             ["0"],["."],["π"],["del","⌫"],["=","="]];
+  const d = sheet(`<div class="calc"><div class="row"><h2 class="grow" style="margin:0">מחשבון</h2><button type="button" class="ghost sm" id="cx">סגירה</button></div>
+    <div class="cdisp ltr"><div class="cexp" id="ce" dir="ltr"></div><div class="cres" id="cr" dir="ltr">0</div></div>
+    <div class="ckeys" dir="ltr">${K.map(([k,l])=>`<button type="button" data-ck="${esc(k)}" class="${k==="="?"primary":/^[0-9.]$/.test(k)?"num":""}">${esc(l||k)}</button>`).join("")}</div>
+    <div class="row" style="gap:8px;margin-top:12px"><button type="button" class="light" id="cc">ניקוי</button><span class="grow tiny muted">זוויות במעלות</span><button type="button" class="primary" id="cu" disabled>הכנסה לתשובה</button></div></div>`);
+  let ex = window.CALCX || "", res = null;
+  const show = () => { $("#ce", d).textContent = ex || " "; res = calcEval(ex); const ok = res != null && ex !== "";
+    $("#cr", d).textContent = ok ? String(res) : ex ? "…" : "0"; $("#cu", d).disabled = !ok; window.CALCX = ex; };
+  $$("[data-ck]", d).forEach(b => b.onclick = () => { const k = b.dataset.ck;
+    if(k === "del") ex = ex.replace(/(sin\(|cos\(|tan\(|√\(|.)$/, "");
+    else if(k === "="){ if(res != null) ex = String(res); }
+    else ex += k;
+    show(); });
+  $("#cc", d).onclick = () => { ex = ""; show(); };
+  $("#cx", d).onclick = () => d.close();
+  $("#cu", d).onclick = () => { if(res == null) return; onUse(String(res)); d.close(); };
+  show();
+}
 /* ---------- "מצטיין החודש": monthly points per class, teacher turns it on; a student sees only their own place ---------- */
 const TROPHY = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg>`;
 const CPARTS = [["sub","הגשת משימות"],["score","ציונים"],["early","בין הראשונים להגיש"],["streak","רצף הגשות בזמן"],["improve","שיפור מהחודש הקודם"],["practice","תרגול רשות"]];
@@ -2070,7 +2113,7 @@ function showForm(body, a){
         <div class="q" data-id="${q.id}"><div class="qh"><span class="qn">${i+1}</span><div class="body">
           <div><span class="prompt">${esc(q.prompt)}</span>${q.points!=1?` <span class="pts">${q.points} נק׳</span>`:""}</div>
           ${figHtml(q.figure)}${answerInput(q, draft[q.id] ?? "", q.order)}
-          <div class="qtools"><button type="button" class="scrbtn ${store(scrKey(a, q.id)) ? "has" : ""}" data-scr="${q.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>דף טיוטה</span></button><span class="grow"></span>${qrepBtn(q.id)}</div>
+          <div class="qtools"><button type="button" class="scrbtn ${store(scrKey(a, q.id)) ? "has" : ""}" data-scr="${q.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>דף טיוטה</span></button>${q.kind !== "choice" ? `<button type="button" class="scrbtn calcb" data-calc="${q.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18"/><path d="M8 7h8M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg><span>מחשבון</span></button>` : ""}<span class="grow"></span>${qrepBtn(q.id)}</div>
           ${q.has_hint ? (q.hint ? `<div class="hintbox"><b>רמז:</b> <span class="prompt">${esc(q.hint)}</span></div>` : `<button class="ghost sm hint" style="margin-top:10px;padding-inline:0">רמז${+q.hint_penalty?` (מוריד ${q.hint_penalty} נק׳)`:""}</button>`) : ""}
         </div></div></div>`).join("")}
     </div></div>
@@ -2105,7 +2148,8 @@ function showForm(body, a){
   body.addEventListener("input", save); body.addEventListener("change", save);
   const xpUpd = bindExprPreview(body); body.addEventListener("click", e => { if(e.target.closest(".keys button")) setTimeout(() => { const i = e.target.closest(".q")?.querySelector(".ansin"); if(i) xpUpd(i); }, 0); });
   bindQrep(body, a);
-  $$(".scrbtn", body).forEach(b => b.onclick = () => { const q = a.questions.find(x => x.id === b.dataset.scr), i = a.questions.indexOf(q);
+  $$("[data-calc]", body).forEach(b => b.onclick = () => { const inp = b.closest(".q")?.querySelector(".ansin"); openCalc(v => { if(!inp) return; inp.value = v; inp.dispatchEvent(new Event("input",{bubbles:true})); }); });
+  $$(".scrbtn:not([data-calc])", body).forEach(b => b.onclick = () => { const q = a.questions.find(x => x.id === b.dataset.scr), i = a.questions.indexOf(q);
     openScratch(scrKey(a, q.id), `<b>שאלה ${i+1}.</b> ${esc(q.prompt)}`, has => b.classList.toggle("has", has)); });
   $$(".hint", body).forEach(b => b.onclick = async () => {
     const qel = b.closest(".q"), q = a.questions.find(x=>x.id===qel.dataset.id);
