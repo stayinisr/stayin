@@ -753,6 +753,8 @@
   .jbanner{display:flex;align-items:center;gap:12px;padding:12px 16px;margin:0 0 14px;border:1px dashed var(--line-2);background:var(--soft)}
   .wsonly{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
   @media print{ .ansline{border-bottom:1px solid #000!important} }
+  .xprev{margin-top:8px;padding:8px 12px;background:var(--soft);border:1px solid var(--line);font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .xprev .katex{font-size:1.05em}
   /* monthly contest */
   .contest h2{display:flex;align-items:center;gap:8px}
   .contest h2 svg{color:var(--sun,#E8A10B)}
@@ -1076,6 +1078,31 @@ function answerText(q){
 /* answer inputs */
 const KEYS_NUM = ["/", "-", ".", "^", "×10^", "(", ")"];
 const KEYS_TXT = ["√", "π", "^", "²", "³", "/", "·", "(", ")"];
+/* how a typed expression is read: "rtr2/r2-rt" -> \frac{rtr_2}{r_2}-rt, so a missing bracket shows before sending */
+function exprTeX(src){
+  const t = String(src || "").replace(/\s+/g, "").replace(/[−–]/g, "-").replace(/[×·]/g, "*").replace(/÷/g, "/").replace(/√/g, "sqrt");
+  if(!/[a-zA-Z]/.test(t) || !/[-+*/^()]/.test(t) || t.length > 80) return null;
+  const toks = t.match(/\d+(?:\.\d+)?|sqrt|[a-zA-Z]\d*|[-+*/^()=]/g); if(!toks || toks.join("") !== t) return null;
+  let i = 0; const peek = () => toks[i], next = () => toks[i++];
+  const id = x => x.replace(/^([a-zA-Z])(\d+)$/, "$1_{$2}");
+  const strip = x => x.raw ?? x.s;
+  const prim = () => { const k = next(); if(k == null) throw 0;
+    if(k === "(") { const e = add(); if(next() !== ")") throw 0; return { s:`\\left(${e.s}\\right)`, raw:e.s }; }
+    if(k === "sqrt"){ if(next() !== "(") throw 0; const e = add(); if(next() !== ")") throw 0; return { s:`\\sqrt{${e.s}}` }; }
+    if(k === "-") { const e = pow(); return { s:`-${e.s}` }; }
+    if(/^[\d.]+$/.test(k)) return { s:k };
+    if(/^[a-zA-Z]/.test(k)) return { s:id(k) };
+    throw 0; };
+  const pow = () => { const b = prim(); if(peek() === "^"){ next(); const e = pow(); return { s:`{${b.s}}^{${strip(e)}}` }; } return b; };
+  const mul = () => { let a = pow();
+    for(;;){ const k = peek();
+      if(k === "*"){ next(); a = { s:`${a.s}\\cdot ${pow().s}` }; }
+      else if(k === "/"){ next(); const b = pow(); a = { s:`\\frac{${strip(a)}}{${strip(b)}}` }; }
+      else if(k != null && k !== ")" && k !== "+" && k !== "-" && k !== "=" ) a = { s:`${a.s}${pow().s}` };
+      else return a; } };
+  const add = () => { let a = mul(); while(peek() === "+" || peek() === "-"){ const o = next(); a = { s:`${a.s}${o}${mul().s}` }; } return a; };
+  try{ let out = add().s; if(peek() === "="){ next(); out += "=" + add().s; } if(i !== toks.length) return null; return out; }catch(_){ return null; }
+}
 function answerInput(q, val, order){
   if(q.kind === "multi"){
     const idx = order && order.length ? order : (q.choices||[]).map((_,j)=>j);
@@ -1092,7 +1119,16 @@ function answerInput(q, val, order){
   }
   const num = q.kind === "number";
   return `<div class="ans"><input type="text" class="ansin" ${num?'inputmode="decimal"':""} autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="תשובה" value="${esc(val)}" placeholder="${num?"מספר":"התשובה"}">${q.unit?`<span class="unit">${esc(q.unit)}</span>`:""}</div>
-    <div class="keys" aria-label="מקשים מתמטיים">${(num?KEYS_NUM:KEYS_TXT).map(k=>`<button type="button" tabindex="-1" data-k="${esc(k)}">${esc(k)}</button>`).join("")}</div>`;
+    <div class="keys" aria-label="מקשים מתמטיים">${(num?KEYS_NUM:KEYS_TXT).map(k=>`<button type="button" tabindex="-1" data-k="${esc(k)}">${esc(k)}</button>`).join("")}</div>${num ? "" : `<div class="xprev" hidden><span class="tiny muted">כך זה נקרא:</span> <bdi class="xpv ltr"></bdi></div>`}`;
+}
+/* live reading of a typed expression under text answers */
+function bindExprPreview(root){
+  const upd = inp => { const box = inp.closest(".q")?.querySelector(".xprev"); if(!box) return; const tex = exprTeX(inp.value);
+    if(!tex){ box.hidden = true; return; } const el = box.querySelector(".xpv");
+    try{ if(window.katex){ katex.render(tex, el, { throwOnError:false }); } else el.textContent = inp.value; box.hidden = false; }catch(_){ box.hidden = true; } };
+  root.addEventListener("input", e => { if(e.target.classList?.contains("ansin")) upd(e.target); });
+  $$(".ansin", root).forEach(upd);
+  return upd;
 }
 function bindKeys(root){
   root.addEventListener("focusin", e => { const q = e.target.closest(".q"); $$(".q.focus", root).forEach(x=>x!==q&&x.classList.remove("focus")); if(q && e.target.classList.contains("ansin")) q.classList.add("focus"); });
@@ -2044,6 +2080,7 @@ function showForm(body, a){
   const flush = () => { if(document.visibilityState === "hidden" && srvT){ clearTimeout(srvT); push(); } if(!body.isConnected) document.removeEventListener("visibilitychange", flush); };
   document.addEventListener("visibilitychange", flush);
   body.addEventListener("input", save); body.addEventListener("change", save);
+  const xpUpd = bindExprPreview(body); body.addEventListener("click", e => { if(e.target.closest(".keys button")) setTimeout(() => { const i = e.target.closest(".q")?.querySelector(".ansin"); if(i) xpUpd(i); }, 0); });
   bindQrep(body, a);
   $$(".scrbtn", body).forEach(b => b.onclick = () => { const q = a.questions.find(x => x.id === b.dataset.scr), i = a.questions.indexOf(q);
     openScratch(scrKey(a, q.id), `<b>שאלה ${i+1}.</b> ${esc(q.prompt)}`, has => b.classList.toggle("has", has)); });
