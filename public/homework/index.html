@@ -1236,14 +1236,14 @@ async function studentLogout(){ MYCLS = null; try{ await sb.rpc("hw_student_logo
 function studentNav(active, mistakes){
   document.body.classList.add("has-bnav");
   $("#bnav").innerHTML = `<nav class="bnav" style="--n:4" aria-label="ניווט">
-    <button class="${active==="tasks"?"on":""}" onclick="go('#/')">${IC.tasks}משימות</button>
+    <button class="${active==="tasks"?"on":""}" onclick="go('#/')">${IC.tasks}מטלות</button>
     <button class="${active==="progress"?"on":""}" onclick="go('#/progress')">${IC.chart}התקדמות</button>
     <button class="${active==="mistakes"?"on":""}" onclick="go('#/mistakes')">${IC.redo}תרגול טעויות${mistakes?`<span class="dot">${mistakes}</span>`:""}</button>
     <button class="${active==="me"?"on":""}" onclick="go('#/me')">${IC.me}אזור אישי</button></nav>`;
 }
 function teacherNav(active, pick){
   document.body.classList.add("has-bnav", "has-tnav");
-  const items = [["o","סקירה",IC.grid],["a","משימות",IC.tasks],["c","כיתות",IC.users],["b","מאגר",IC.stack]];
+  const items = [["o","סקירה",IC.grid],["a","מטלות",IC.tasks],["c","כיתות",IC.users],["b","מאגר",IC.stack]];
   if(TEACHER?.is_admin) items.push(["t","מורים",IC.me]);
   $("#bnav").innerHTML = `<nav class="bnav tnav" style="--n:${items.length}" aria-label="ניווט מורה">${items.map(([k,l,i])=>`<button data-t="${k}" class="${active===k?"on":""}">${i}${l}</button>`).join("")}</nav>`;
   $$("#bnav button").forEach(b => b.onclick = () => pick ? pick(b.dataset.t) : go("#/teacher?tab="+b.dataset.t));
@@ -1280,7 +1280,7 @@ function installSteps(){ const d = devInfo(), last = "פותחים את <b>AlfaM
 /* ask once whether to keep the emails too; default: alerts only */
 function askEmailAlso(d){
   const box = $("#aob", d); if(!box) return;
-  box.innerHTML = `<h2>ההתראות פעילות ✓</h2><p class="muted" style="margin:4px 0 14px">מעכשיו נודיע לך כאן בטלפון. לקבל גם מייל על כל משימה?</p>
+  box.innerHTML = `<h2>ההתראות פעילות ✓</h2><p class="muted" style="margin:4px 0 14px">מעכשיו נודיע לך כאן בטלפון. לקבל גם מייל על כל מטלה?</p>
     <div class="row" style="flex-wrap:wrap;gap:8px"><button class="primary" id="ao1" type="button">רק התראות</button><button class="light" id="ao2" type="button">גם במייל</button></div>`;
   const set = async on => { try{ await rpcS("hw_student_notify_also", { p_on:on }); }catch(_){} d.close(); toast(on ? "תקבלו גם התראה וגם מייל" : "מעכשיו רק התראות בטלפון"); const n = $("#ntf"); if(n) notifyCard(); };
   $("#ao1", d).onclick = () => set(false); $("#ao2", d).onclick = () => set(true);
@@ -1289,7 +1289,7 @@ function askEmailAlso(d){
 async function appOffer(why){
   const d = sheet(`<div id="aob" class="appoffer"></div>`); const box = $("#aob", d);
   const head = `<h2>${standalone()?"להפעיל התראות?":"AlfaMath בטלפון, כמו אפליקציה"}</h2>${why?`<p class="small" style="margin:4px 0 0">${why}</p>`:""}
-    <ul class="small"><li>התראה ברגע שיש משימה חדשה</li><li>תזכורת לפני שההגשה נסגרת</li><li>כניסה בלחיצה מהמסך הראשי, בלי לחפש את האתר</li></ul>`;
+    <ul class="small"><li>התראה ברגע שיש מטלה חדשה</li><li>תזכורת לפני שההגשה נסגרת</li><li>כניסה בלחיצה מהמסך הראשי, בלי לחפש את האתר</li></ul>`;
   const later = `<button class="ghost" type="button" onclick="this.closest('dialog').close()">אחר כך</button>`;
   const enable = async btn => { busy(btn, true); try{ await pushEnable(); askEmailAlso(d); }catch(e){ toast(e.message || errMsg(e)); busy(btn, false); } };
   if(standalone()){
@@ -1323,7 +1323,7 @@ function iosInstallHelpOld(){
       <li>לוחצים על כפתור <b>השיתוף</b> <span aria-hidden="true">⎙</span> (בספארי הוא בתחתית המסך, בכרום למעלה).</li>
       <li>גוללים ובוחרים <b>"הוספה למסך הבית"</b>.</li>
       <li>לוחצים <b>"הוספה"</b>, ופותחים את AlfaMath מהאייקון החדש.</li>
-      <li>באפליקציה מאשרים <b>התראות</b>, וכך יודעים מיד על משימה חדשה.</li>
+      <li>באפליקציה מאשרים <b>התראות</b>, וכך יודעים מיד על מטלה חדשה.</li>
     </ol>
     <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="primary" type="button" onclick="this.closest('dialog').close()">הבנתי</button></div>`);
 }
@@ -1335,12 +1335,12 @@ async function appCard(){
   const card = (title, text, btn) => host.innerHTML = `<div class="appcard"><div class="grow"><b>${title}</b><div class="small muted">${text}</div></div><div class="col">${btn}<button class="ghost sm" id="apx" type="button">לא עכשיו</button></div></div>`;
   const bindX = () => { $("#apx").onclick = () => { try{ localStorage.setItem("hw-app-dismiss", Date.now()); }catch(_){} hide(); }; };
   if(!(await appWanted())) return hide();
-  if(standalone()) card("להפעיל התראות?", "נודיע לך כאן ברגע שיש משימה חדשה, ולפני שההגשה נסגרת.", `<button class="primary sm" id="apgo" type="button">הפעלה</button>`);
-  else card("AlfaMath בטלפון, כמו אפליקציה", "התראה על כל משימה חדשה, וכניסה בלחיצה מהמסך הראשי.", `<button class="primary sm" id="apgo" type="button">${BIP?"התקנה":"איך מתקינים"}</button>`);
+  if(standalone()) card("להפעיל התראות?", "נודיע לך כאן ברגע שיש מטלה חדשה, ולפני שההגשה נסגרת.", `<button class="primary sm" id="apgo" type="button">הפעלה</button>`);
+  else card("AlfaMath בטלפון, כמו אפליקציה", "התראה על כל מטלה חדשה, וכניסה בלחיצה מהמסך הראשי.", `<button class="primary sm" id="apgo" type="button">${BIP?"התקנה":"איך מתקינים"}</button>`);
   bindX(); $("#apgo").onclick = () => appOffer();
   /* right after signing in: offer it once, as a sheet */
   let just = null; try{ just = sessionStorage.getItem("hw-just-in"); sessionStorage.removeItem("hw-just-in"); }catch(_){}
-  if(just) setTimeout(() => appOffer(standalone() ? "כדי לא לפספס משימות, כדאי להפעיל התראות. זה לוקח שנייה." : "כדי לא לפספס משימות, כדאי להתקין את האתר כאפליקציה. זה לוקח חצי דקה."), 600);
+  if(just) setTimeout(() => appOffer(standalone() ? "כדי לא לפספס מטלות, כדאי להפעיל התראות. זה לוקח שנייה." : "כדי לא לפספס מטלות, כדאי להתקין את האתר כאפליקציה. זה לוקח חצי דקה."), 600);
 }
 async function pushSub(){ if(!pushOK()) return null; const reg = await navigator.serviceWorker.getRegistration("/"); return reg ? reg.pushManager.getSubscription() : null; }
 async function pushEnable(){
@@ -1349,7 +1349,7 @@ async function pushEnable(){
   const reg = await navigator.serviceWorker.register("/sw.js", { scope:"/" }); await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC) });
   const r = await rpcS("hw_student_push_save", { p_sub: sub.toJSON() }); if(r?.error) throw new Error(r.error);
-  try{ reg.showNotification("ההתראות הופעלו", { body:"נודיע כאן על משימות חדשות ועל הגשות שמתקרבות", icon:"/icon-192.png", lang:"he", dir:"rtl" }); }catch(e){}
+  try{ reg.showNotification("ההתראות הופעלו", { body:"נודיע כאן על מטלות חדשות ועל הגשות שמתקרבות", icon:"/icon-192.png", lang:"he", dir:"rtl" }); }catch(e){}
 }
 async function notifyCard(){
   const el = $("#ntf"); if(!el) return;
@@ -1387,7 +1387,7 @@ async function studentMe(){
       <div class="me-row"><span class="k">מייל</span><bdi class="grow" dir="ltr" style="text-align:right">${esc(me.email||"לא הוגדר")}</bdi></div>
       ${me.claimed_at?`<div class="me-row"><span class="k">נרשמת</span><span class="grow">${fmtDate(me.claimed_at)}</span></div>`:""}
     </div></div>
-    <div class="card"><div class="hd"><h2>התראות על משימות</h2></div><div class="bd" id="ntf"><p class="muted small" style="margin:0">טוען…</p></div></div>
+    <div class="card"><div class="hd"><h2>התראות על מטלות</h2></div><div class="bd" id="ntf"><p class="muted small" style="margin:0">טוען…</p></div></div>
     <div class="card"><div class="hd"><h2>הצעה לשיפור</h2></div><div class="bd">
       <p class="muted small" style="margin:0 0 8px">משהו מציק, חסר או יכול להיות טוב יותר? ההצעה מגיעה ישר למי שבונה את האתר.</p>
       <textarea id="fbt" maxlength="2000" placeholder="למשל: הייתי רוצה לראות את כל הציונים שלי בגרף"></textarea>
@@ -1675,21 +1675,21 @@ async function studentHome(){
     if(a.attempts){
       end = a.last && a.last.score != null ? gbadge(pct(a.last.score,a.last.max)) : `<span class="chip">הוגש</span>`;
       sub = `הוגש ב-${dm(a.last.at)}${a.attempts>1?`, הגבוה מבין ${a.attempts} ניסיונות`:""}${a.last.note?", יש הערה מהמורה":""}${canDo(a)?", אפשר לשפר":""}`;
-    } else { end = `<span class="chip bad">לא הוגש</span>`; off = true; sub = (a.due_at ? `המועד היה ${dm(a.due_at)}` : "המשימה נסגרה") + (a.missed ? ", נחשב 0 בממוצע" : ""); }
+    } else { end = `<span class="chip bad">לא הוגש</span>`; off = true; sub = (a.due_at ? `המועד היה ${dm(a.due_at)}` : "המטלה נסגרה") + (a.missed ? ", נחשב 0 בממוצע" : ""); }
     return `<div class="r ${off?"off":""}" data-id="${a.id}" data-off="${off}">${dateTile(a.due_at, off)}
       <div class="grow"><div class="t">${esc(a.title)}</div><div class="sub">${sub}</div></div><div class="end">${end}${off?"":IC.chev}</div></div>`;
   };
-  app().innerHTML = `${welcomeCard("hw-help-s", "שתי דקות על כל מה שאפשר לעשות כאן: משימות, ציונים, תרגול טעויות והתראות.")}
+  app().innerHTML = `${welcomeCard("hw-help-s", "שתי דקות על כל מה שאפשר לעשות כאן: מטלות, ציונים, תרגול טעויות והתראות.")}
     ${(()=>{ const nx = todo[0], hi = esc(d.name.split(" ")[0]);
       const statLine = `<div class="hstats">${st.submitted} הוגשו${st.avg!=null?`, ממוצע ${st.avg}`:""}${st.streak>=2?`, רצף של ${st.streak} בזמן`:""}</div>`;
       return nx ? `<div class="hero next" data-id="${nx.id}">
-        <div class="muted small">שלום ${hi}, המשימה הבאה:</div>
+        <div class="muted small">שלום ${hi}, המטלה הבאה:</div>
         <h1 class="nt">${esc(nx.title)}</h1>
         <div class="nsub">${nx.questions} שאלות${nx.due_at?`, <b>${relDue(nx.due_at)}</b>`:""}${nx.mode==="exam"?`, מבחן${nx.time_limit_min?` של ${nx.time_limit_min} דק׳`:""}`:""}</div>
         <div class="row" style="margin-top:16px;flex-wrap:wrap;gap:12px"><button class="btn-sun big" id="gonext">התחלה</button>${todo.length>1?`<span class="small">ועוד ${todo.length-1} לביצוע</span>`:""}</div>
         ${statLine}</div>`
       : `<div class="hero"><h1>שלום ${hi}</h1><div class="muted">${esc(d.class)}</div>
-        <div class="nsub" style="margin-top:12px"><b>אין משימות פתוחות.</b> משימה חדשה תופיע כאן ברגע שהמורה יפרסם אותה.</div>${st.submitted?statLine:""}</div>`; })()}
+        <div class="nsub" style="margin-top:12px"><b>אין מטלות פתוחות.</b> מטלה חדשה תופיע כאן ברגע שהמורה יפרסם אותה.</div>${st.submitted?statLine:""}</div>`; })()}
     <div class="cols"><div>
     ${todo.length?`<div class="card"><div class="hd"><h2>לביצוע</h2><span class="muted small">${todo.length}</span></div>
       <div class="rows">${todo.map(todoRow).join("")}</div></div>`:""}
@@ -1720,18 +1720,18 @@ async function studentHome(){
 }
 const BADGES = [
   { ic:"1", t:"התחלה", s:"הגשה ראשונה", ok:(d,st)=>st.submitted>=1 },
-  { ic:"5", t:"מתמיד", s:"5 משימות הוגשו", ok:(d,st)=>st.submitted>=5 },
-  { ic:"100", t:"מושלם", s:"ציון 100 במשימה", ok:(d,st)=>st.hist.includes(100) },
+  { ic:"5", t:"מתמיד", s:"5 מטלות הוגשו", ok:(d,st)=>st.submitted>=5 },
+  { ic:"100", t:"מושלם", s:"ציון 100 במטלה", ok:(d,st)=>st.hist.includes(100) },
   { ic:"⏱", t:"בזמן", s:"3 הגשות בזמן", ok:(d,st)=>st.onTime>=3 },
   { ic:"↑", t:"משתפר", s:"עלייה של 10 נקודות", ok:(d,st)=>st.hist.some((v,i)=>i>0 && v - st.hist[i-1] >= 10) },
-  { ic:"Σ", t:"אלוף נושא", s:"100% בנושא, 5 שאלות לפחות", ok:(d)=>(d.topics||[]).some(t=>t.total>=5 && t.ok===t.total) },
+  { ic:"Σ", t:"שליטה בנושא", s:"100% בנושא, 5 שאלות לפחות", ok:(d)=>(d.topics||[]).some(t=>t.total>=5 && t.ok===t.total) },
   { ic:"85", t:"מצטיין", s:"ממוצע 85 ומעלה", ok:(d,st)=>st.avg!=null && st.avg>=85 && st.graded.length>=3 },
-  { ic:"✓", t:"מתקן", s:"אין טעויות פתוחות", ok:(d,st)=>st.submitted>=1 && !d.mistakes },
+  { ic:"✓", t:"אפס טעויות", s:"אין טעויות פתוחות", ok:(d,st)=>st.submitted>=1 && !d.mistakes },
 ];
 function checkBadges(pop){
   const d = HOME; if(!d || !d.assignments) return;
   const st = stuStats(d), key = "hw-badges-" + (d.username || d.name), earned = BADGES.filter(b => b.ok(d, st)).map(b => b.t);
-  const seen = store(key); store(key, earned);
+  const REN = {"אלוף נושא":"שליטה בנושא","מתקן":"אפס טעויות"}, seen = store(key)?.map(x => REN[x] || x); store(key, earned);
   if(!pop || !seen) return;
   const fresh = BADGES.filter(b => earned.includes(b.t) && !seen.includes(b.t));
   if(fresh.length) showBadge(fresh[0], d);
@@ -1740,7 +1740,7 @@ function showBadge(b, d){
   const dl = $("#dlg"); dl.className = "badgepop";
   const canShare = d.share !== false;
   dl.innerHTML = `<div class="bp"><div class="bp-burst" aria-hidden="true"></div><div class="bp-conf" aria-hidden="true"><i style="--x:-150px;--y:-120px;--r:200deg;--c:#FFE347;--d:0s"></i><i style="--x:140px;--y:-130px;--r:-160deg;--c:#1F49D6;--d:0.05s"></i><i style="--x:-170px;--y:-20px;--r:120deg;--c:#E23B3B;--d:0.1s"></i><i style="--x:165px;--y:-10px;--r:-220deg;--c:#0E9F6E;--d:0.08s"></i><i style="--x:-90px;--y:-170px;--r:260deg;--c:#1F49D6;--d:0.12s"></i><i style="--x:95px;--y:-175px;--r:-120deg;--c:#FFE347;--d:0.03s"></i><i style="--x:-180px;--y:60px;--r:180deg;--c:#0E9F6E;--d:0.15s"></i><i style="--x:175px;--y:70px;--r:-200deg;--c:#E23B3B;--d:0.1s"></i><i style="--x:-40px;--y:-190px;--r:90deg;--c:#E23B3B;--d:0.06s"></i><i style="--x:45px;--y:-195px;--r:-90deg;--c:#0E9F6E;--d:0.14s"></i></div><span class="bp-k">הישג חדש!</span><div class="bp-ic">${esc(b.ic)}</div><h2>${esc(b.t)}</h2><p class="muted">${esc(b.s)}</p>
-    <div class="row" style="justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap">${canShare?`<button class="primary" id="bpsh">שיתוף ההישג</button>`:""}<button class="${canShare?"ghost":"primary"}" id="bpx">${canShare?"אחר כך":"יופי!"}</button></div></div>`;
+    <div class="row" style="justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap">${canShare?`<button class="primary" id="bpsh">שיתוף ההישג</button>`:""}<button class="${canShare?"ghost":"primary"}" id="bpx">${canShare?"אחר כך":"סגירה"}</button></div></div>`;
   dl.showModal();
   dl.querySelector("#bpx").onclick = () => dl.close();
   const sh = dl.querySelector("#bpsh"); if(sh) sh.onclick = () => shareBadge(b, sh);
@@ -1791,7 +1791,7 @@ async function studentProgress(){
           <div class="end">${has ? gbadge(p) : `<span class="chip">ממתין לציון</span>`}${IC.chev}</div></div>`; }).join("") || `<div class="empty"><b>עוד אין הגשות</b>הציונים יופיעו כאן אחרי ההגשה הראשונה.</div>`}</div></div>
     <div class="card"><div class="hd"><h2>לפי נושאים</h2><span class="muted small">החלשים למעלה</span></div><div class="bd">
       ${topics.length ? `<div class="bars">${topics.map(t=>{ const p = pct(t.ok,t.total); return `<div class="b"><span class="name">${esc(t.topic)}</span><div class="meter ${band(p)}"><i style="width:${p}%"></i></div><span class="v">${p}%</span></div>`; }).join("")}</div>
-        <p class="muted tiny" style="margin:10px 0 0">נושא עם פחות מ-60% כדאי לחזור עליו. במסך "טעויות" אפשר לתרגל שוב את השאלות שנפלת בהן.</p>` : `<p class="muted" style="margin:0">כשתגיש משימות עם ציון, נראה כאן איך אתה מסתדר בכל נושא.</p>`}
+        <p class="muted tiny" style="margin:10px 0 0">נושא עם פחות מ-60% כדאי לחזור עליו. במסך "טעויות" אפשר לתרגל שוב את השאלות שנפלת בהן.</p>` : `<p class="muted" style="margin:0">כשתגיש מטלות עם ציון, נראה כאן איך אתה מסתדר בכל נושא.</p>`}
     </div></div>
     <div class="card"><div class="hd"><h2>הישגים</h2><span class="muted small">${BADGES.filter(b=>b.ok(d,st)).length} מתוך ${BADGES.length}</span></div><div class="bd">
       <div class="badges">${BADGES.map(b=>`<div class="badge ${b.ok(d,st)?"":"locked"}"><div class="ic">${b.ic}</div><b>${b.t}</b><span>${b.s}</span></div>`).join("")}</div>
@@ -1813,7 +1813,7 @@ async function studentMistakes(){
         <div class="tiny muted" style="margin-bottom:4px">${esc(q.assignment)}${q.topic?` · ${esc(q.topic)}`:""}</div>
         <div class="prompt">${esc(q.prompt)}</div>${figHtml(q.figure)}${answerInput(q,"")}
         <div class="row" style="margin-top:12px"><button class="primary sm try">בדיקה</button>${q.similar?`<button class="light sm sim">שאלה דומה</button>`:""}<span class="muted tiny prev">תשובה קודמת: <bdi>${esc(q.given!=null?givenText(q,q.given):"—")}</bdi></span></div>
-        <div class="slot"></div></div></div></div>`).join("") : `<div class="empty"><b>אין טעויות פתוחות</b>כל הכבוד. שאלות שתטעה בהן יופיעו כאן לתרגול.</div>`}
+        <div class="slot"></div></div></div></div>`).join("") : `<div class="empty"><b>אין טעויות פתוחות</b>שאלות שתטעה בהן יופיעו כאן לתרגול.</div>`}
     </div></div></div>`;
   math(app()); bindKeys(app()); bindChoices(app());
   // "similar question": same question with fresh numbers, checked on the server
@@ -1834,7 +1834,7 @@ async function studentMistakes(){
     b.disabled = true;
     try{ const r = q.dataset.sim ? await rpcS("hw_student_similar", { p_qid:q.dataset.id, p_n:+q.dataset.sim, p_given:ans }) : await rpcS("hw_student_try", { p_qid:q.dataset.id, p_given:ans });
       if(r.correct && !q.dataset.fixed){ q.dataset.fixed = 1; q.classList.add("fixed"); const left = $$("#qs .q:not(.fixed)").length; if(HOME) HOME.mistakes = left; studentNav("mistakes", left); }
-      q.querySelector(".slot").innerHTML = r.correct ? `<div class="mark ok"><b>נכון.</b> השאלה יצאה מהמחברת.</div>` : `<div class="mark bad"><b>עדיין לא.</b>&nbsp;${r.answer!=null?`התשובה: <bdi class="ltr">${esc(r.answer)}</bdi>`:"נסו שוב. התשובה תיפתח כשייגמרו הניסיונות במשימה."}</div>${r.solution?`<div class="sol"><span class="label">פתרון</span><div class="prompt">${esc(r.solution)}</div></div>`:""}`;
+      q.querySelector(".slot").innerHTML = r.correct ? `<div class="mark ok"><b>נכון.</b> השאלה יצאה מהמחברת.</div>` : `<div class="mark bad"><b>עדיין לא.</b>&nbsp;${r.answer!=null?`התשובה: <bdi class="ltr">${esc(r.answer)}</bdi>`:"נסו שוב. התשובה תיפתח כשייגמרו הניסיונות במטלה."}</div>${r.solution?`<div class="sol"><span class="label">פתרון</span><div class="prompt">${esc(r.solution)}</div></div>`:""}`;
       math(q);
     }catch(e){ toast(errMsg(e)); }
     b.disabled = false;
@@ -1855,13 +1855,13 @@ async function studentAssignment(id){
   let a; try{ a = await rpcS("hw_student_assignment", { p_id:id }); }catch(e){ if(seq!==navSeq || !store("hw-token")) return;
     let h = null; try{ h = (await loadHome(true)).assignments.find(x => x.id === id && x.missed); }catch(_){}
     if(seq!==navSeq) return;
-    if(h){ app().innerHTML = `<div class="narrow">${backBtn("המשימות שלי","#/")}<h1>${esc(h.title)}</h1><div class="card"><div class="bd">${extBox(h)}</div></div></div>`; bindExt(app(), () => studentAssignment(id)); return; }
-    app().innerHTML = `${backBtn("המשימות שלי","#/")}<div class="card"><div class="empty"><b>${esc(errMsg(e))}</b></div></div>`; return; }
+    if(h){ app().innerHTML = `<div class="narrow">${backBtn("המטלות שלי","#/")}<h1>${esc(h.title)}</h1><div class="card"><div class="bd">${extBox(h)}</div></div></div>`; bindExt(app(), () => studentAssignment(id)); return; }
+    app().innerHTML = `${backBtn("המטלות שלי","#/")}<div class="card"><div class="empty"><b>${esc(errMsg(e))}</b></div></div>`; return; }
   if(seq!==navSeq) return;
   const canSubmit = a.is_open && !isPast(a.due_at) && (a.max_attempts==null || a.attempts < a.max_attempts);
   const modeName = a.mode==="exam" ? "מבחן" : a.mode==="practice" ? "תרגול" : "";
   app().innerHTML = `<div class="narrow">
-    ${backBtn("המשימות שלי","#/")}
+    ${backBtn("המטלות שלי","#/")}
     <h1>${esc(a.title)}</h1>
     <div class="row" style="margin:8px 0 4px">
       ${modeName?`<span class="chip ink">${modeName}</span>`:""}
@@ -1878,7 +1878,7 @@ async function studentAssignment(id){
   const body = $("#body");
   if(a.last){
     showReview(body, a, a.last);
-    if(a.best != null && a.n_subs > 1){ const fb = document.createElement("div"); fb.className = "info"; fb.innerHTML = `<b>הציון שלך במשימה: ${a.best}</b><div class="small muted">הגבוה מבין ${a.n_subs} הניסיונות. למטה מוצג הניסיון האחרון.</div>`; body.prepend(fb); }
+    if(a.best != null && a.n_subs > 1){ const fb = document.createElement("div"); fb.className = "info"; fb.innerHTML = `<b>הציון שלך במטלה: ${a.best}</b><div class="small muted">הגבוה מבין ${a.n_subs} הניסיונות. למטה מוצג הניסיון האחרון.</div>`; body.prepend(fb); }
     if(canSubmit){
       const left = a.max_attempts==null ? "" : `נשארו ${Math.max(0,a.max_attempts-a.attempts)} ניסיונות. `;
       const b = document.createElement("div"); b.className = "info";
@@ -1889,7 +1889,7 @@ async function studentAssignment(id){
   } else if(canSubmit) startForm(body, a);
   else {
     let h = null; try{ h = (await loadHome(true)).assignments.find(x => x.id === a.id && x.missed); }catch(_){}
-    body.innerHTML = h ? `<div class="card"><div class="bd">${extBox(h)}</div></div>` : `<div class="card"><div class="empty"><b>המשימה סגורה להגשה</b>אם זו טעות, פנו למורה.</div></div>`;
+    body.innerHTML = h ? `<div class="card"><div class="bd">${extBox(h)}</div></div>` : `<div class="card"><div class="empty"><b>המטלה סגורה להגשה</b>אם זו טעות, פנו למורה.</div></div>`;
     if(h) bindExt(body, () => studentAssignment(a.id));
   }
 }
@@ -1897,11 +1897,11 @@ async function studentAssignment(id){
 function extBox(h){
   const st = h.ext?.st;
   if(st === "pending") return `<div class="extbox"><b>בקשת ההארכה נשלחה למורה</b><div class="small muted">מחכים לתשובה. תקבלו עדכון כשהמורה יחליט.</div></div>`;
-  if(st === "declined") return `<div class="extbox"><b>בקשת ההארכה לא אושרה</b><div class="small muted">הציון במשימה נשאר 0.</div></div>`;
-  if(st === "zero") return `<div class="extbox"><b>הציון במשימה נשאר 0</b></div>`;
-  if(st === "approved") return `<div class="extbox"><b>גם המועד המוארך עבר</b><div class="small muted">הציון במשימה הוא 0, אלא אם המורה יחליט אחרת.</div></div>`;
-  return `<div class="extbox" data-ext="${h.id}"><b>${st === "invited" ? "המורה פנה אליך לגבי המשימה" : "המשימה הסתיימה ולא הגשת"}</b>
-    <div class="small muted">אפשר לבקש הארכה, פעם אחת, עם הסבר קצר למורה. בלי הארכה, הציון במשימה הוא 0.</div>
+  if(st === "declined") return `<div class="extbox"><b>בקשת ההארכה לא אושרה</b><div class="small muted">הציון במטלה נשאר 0.</div></div>`;
+  if(st === "zero") return `<div class="extbox"><b>הציון במטלה נשאר 0</b></div>`;
+  if(st === "approved") return `<div class="extbox"><b>גם המועד המוארך עבר</b><div class="small muted">הציון במטלה הוא 0, אלא אם המורה יחליט אחרת.</div></div>`;
+  return `<div class="extbox" data-ext="${h.id}"><b>${st === "invited" ? "המורה פנה אליך לגבי המטלה" : "המטלה הסתיימה ולא הגשת"}</b>
+    <div class="small muted">אפשר לבקש הארכה, פעם אחת, עם הסבר קצר למורה. בלי הארכה, הציון במטלה הוא 0.</div>
     <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="primary sm" data-ask>בקשת הארכה</button><button type="button" class="light sm" data-keep>להשאיר את הציון</button></div></div>`;
 }
 function bindExt(root, after){
@@ -1916,7 +1916,7 @@ function bindExt(root, after){
         $("#xs", d).disabled = true; try{ await rpcS("hw_student_ext_ask", { p_assignment:id, p_ask:true, p_reason:r }); d.close(); toast("הבקשה נשלחה למורה"); HOME = null; after(); }catch(e){ $("#xs", d).disabled = false; $("#xe", d).textContent = errMsg(e); } };
     };
     box.querySelector("[data-keep]").onclick = async () => {
-      if(!(await ask(`<h2>להשאיר את הציון?</h2><p>הציון במשימה יישאר 0, ולא יהיה אפשר לבקש עליה הארכה.</p>`, "כן, להשאיר", "ביטול"))) return;
+      if(!(await ask(`<h2>להשאיר את הציון?</h2><p>הציון במטלה יישאר 0, ולא יהיה אפשר לבקש עליה הארכה.</p>`, "כן, להשאיר", "ביטול"))) return;
       try{ await rpcS("hw_student_ext_ask", { p_assignment:id, p_ask:false, p_reason:null }); HOME = null; after(); }catch(e){ toast(errMsg(e)); }
     };
   });
@@ -1974,17 +1974,17 @@ function openCalc(onUse){
 }
 /* ---------- "מצטיין החודש": monthly points per class, teacher turns it on; a student sees only their own place ---------- */
 const TROPHY = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg>`;
-const CPARTS = [["sub","הגשת משימות"],["score","ציונים"],["early","בין הראשונים להגיש"],["streak","רצף הגשות בזמן"],["improve","שיפור מהחודש הקודם"],["practice","תרגול רשות"]];
+const CPARTS = [["sub","הגשת מטלות"],["score","ציונים"],["early","בין הראשונים להגיש"],["streak","רצף הגשות בזמן"],["improve","שיפור מהחודש הקודם"],["practice","תרגול רשות"]];
 const CRULES = `<ul class="small" style="margin:6px 0 0;padding-inline-start:18px;line-height:1.8">
-  <li>הגשה בזמן: 10 נקודות (הגשה באיחור: 4)</li><li>ציון: עד 10 נקודות לכל משימה, לפי הציון הגבוה שלך</li>
-  <li>בין שלושת הראשונים להגיש בכיתה: 5, 3 או 2 נקודות</li><li>רצף של הגשות בזמן: עוד נקודה על כל משימה ברצף, עד 5</li>
-  <li>שיפור בממוצע לעומת החודש הקודם: נקודה על כל אחוז, עד 30</li><li>משימות תרגול: 2 נקודות לכל אחת, עד 10 בחודש</li></ul>`;
+  <li>הגשה בזמן: 10 נקודות (הגשה באיחור: 4)</li><li>ציון: עד 10 נקודות לכל מטלה, לפי הציון הגבוה שלך</li>
+  <li>בין שלושת הראשונים להגיש בכיתה: 5, 3 או 2 נקודות</li><li>רצף של הגשות בזמן: עוד נקודה על כל מטלה ברצף, עד 5</li>
+  <li>שיפור בממוצע לעומת החודש הקודם: נקודה על כל אחוז, עד 30</li><li>מטלות תרגול: 2 נקודות לכל אחת, עד 10 בחודש</li></ul>`;
 const monthName = d => new Date(d).toLocaleDateString("he-IL", { month:"long" });
 function drawContest(el, c){ if(!el || !c?.on) return;
     const days = Math.max(1, Math.ceil((new Date(c.month_end) - Date.now()) / 864e5));
     el.innerHTML = `<div class="card contest"><div class="hd"><h2>${TROPHY} מצטיין החודש</h2><span class="muted small">עוד ${days} ימים</span></div><div class="bd">
       ${c.rank ? `<div class="cbig">מקום ${c.rank}</div><div class="muted small">מתוך ${c.n} בכיתה, עם ${c.pts} נקודות${c.rank === 1 ? ". את/ה בראש!" : c.up ? `. עוד ${c.up} נקודות כדי לעלות מקום` : ""}</div>`
-        : `<div class="cbig">${c.pts || 0} נקודות</div><div class="muted small">${c.up ? `עוד ${c.up} נקודות כדי לעלות מקום.` : ""} כל משימה שמוגשת בזמן שווה לפחות 10.</div>`}
+        : `<div class="cbig">${c.pts || 0} נקודות</div><div class="muted small">${c.up ? `עוד ${c.up} נקודות כדי לעלות מקום.` : ""} כל מטלה שמוגשת בזמן שווה לפחות 10.</div>`}
       ${c.pts ? `<div class="cparts">${CPARTS.filter(([k]) => c.parts[k]).map(([k, l]) => `<span class="chip">${l}: ${c.parts[k]}</span>`).join("")}</div>` : ""}
       <details style="margin-top:10px"><summary class="small" style="cursor:pointer;font-weight:700">איך מרוויחים נקודות?</summary>${CRULES}<p class="tiny muted" style="margin:6px 0 0">רק את/ה רואה את המקום שלך. הטבלה מתאפסת בתחילת כל חודש.</p></details></div></div>`; }
 /* ---------- re-check every hand-in of a task against its questions as they are now ---------- */
@@ -2169,7 +2169,7 @@ function showForm(body, a){
     if(auto) toast("הזמן נגמר. התשובות נשלחו");
     showReview(body, a, { score:r.score, max:r.max, results:r.results, answers:ans, at:new Date().toISOString() }, true);
     appWanted().then(w => { if(!w) return; let dis = 0; try{ dis = +localStorage.getItem("hw-app-dismiss") || 0; }catch(_){} if(Date.now() - dis < 7*864e5) return;
-      body.insertAdjacentHTML("beforeend", `<div class="subappbar"><div class="grow small"><b>רוצה לדעת מיד על המשימה הבאה?</b><br>${standalone()?"מפעילים התראות בטלפון.":"מתקינים את AlfaMath כאפליקציה ומקבלים התראה."}</div><button class="primary sm" id="subapp" type="button">${standalone()?"הפעלה":"להתקנה"}</button></div>`);
+      body.insertAdjacentHTML("beforeend", `<div class="subappbar"><div class="grow small"><b>רוצה לדעת מיד על המטלה הבאה?</b><br>${standalone()?"מפעילים התראות בטלפון.":"מתקינים את AlfaMath כאפליקציה ומקבלים התראה."}</div><button class="primary sm" id="subapp" type="button">${standalone()?"הפעלה":"להתקנה"}</button></div>`);
       const b = $("#subapp"); if(b) b.onclick = () => appOffer(); });
     setTimeout(async () => { try{ await loadHome(true); checkBadges(true); }catch(e){} }, 1600);
   };
@@ -2215,7 +2215,7 @@ function showReview(body, a, last, fresh){
         return `<div class="q" data-qid="${q.id}"><div class="qh"><span class="qn" style="${x.correct===true?"background:var(--ok)":x.correct===false?"background:var(--bad)":""}">${i+1}</span><div class="body"><div class="prompt">${esc(q.prompt)}</div>${figHtml(q.figure)}
           <div class="yours">התשובה שנשלחה: <b><bdi class="${q.kind==="choice"||q.kind==="multi"?"":"ltr"}">${given===""?"לא נענתה":esc(shown)}</bdi></b>${q.unit&&given!==""&&q.kind==="number"?` <bdi class="ltr">${esc(q.unit)}</bdi>`:""}</div>${fb}${sol}<div style="text-align:end">${qrepBtn(q.id)}</div></div></div></div>`; }).join("")}
     </div></div>
-    ${fresh ? `<button class="wide big light" onclick="go('#/')">חזרה למשימות</button>` : ""}`;
+    ${fresh ? `<button class="wide big light" onclick="go('#/')">חזרה למטלות</button>` : ""}`;
   math(body);
   const sb2 = body.querySelector("#solb"); if(sb2) sb2.onclick = () => openSolution(body, a);
   bindQrep(body, a);
@@ -2391,7 +2391,7 @@ async function requireTeacher(){
   app().innerHTML = `
     <div class="auth">
       <h1 style="text-align:center">כמעט סיימנו</h1>
-      <p class="muted" style="text-align:center">כמה פרטים כדי שנכיר. אחרי האישור תוכלו לפתוח כיתות ומשימות.</p>
+      <p class="muted" style="text-align:center">כמה פרטים כדי שנכיר. אחרי האישור תוכלו לפתוח כיתות ומטלות.</p>
       <div class="card"><div class="bd"><form id="af">
         <label class="f" for="a_n">שם מלא</label><input id="a_n" type="text" maxlength="80" autocomplete="name" required>
         <label class="f" for="a_s">בית ספר</label><input id="a_s" type="text" maxlength="120" autocomplete="organization">
@@ -2426,7 +2426,7 @@ async function tabTeachers(){
       ${data.map(t=>`<div class="r" style="cursor:default"><div class="grow">
           <div class="t">${esc(t.name||t.email)} <span class="chip ${st[t.status][1]}">${st[t.status][0]}</span>${t.is_admin?` <span class="chip ink">מנהל</span>`:""}</div>
           <div class="sub"><bdi class="ltr">${esc(t.email)}</bdi>${t.school?` · ${esc(t.school)}`:""}${t.subjects?` · ${esc(t.subjects)}`:""}${t.phone?` · <bdi class="ltr">${esc(t.phone)}</bdi>`:""}</div>
-          <div class="sub">${t.classes} כיתות · ${t.students} תלמידים · ${t.assignments} משימות · ${t.submissions} הגשות · נרשם ${fmtDate(t.created_at)}</div></div>
+          <div class="sub">${t.classes} כיתות · ${t.students} תלמידים · ${t.assignments} מטלות · ${t.submissions} הגשות · נרשם ${fmtDate(t.created_at)}</div></div>
         <div class="end" style="flex-wrap:wrap;justify-content:flex-end">${t.status==="approved"?`<button class="${t.ai_enabled?"light":"ghost"} sm" data-ai="${esc(t.email)}" data-on="${t.ai_enabled?0:1}" data-lim="${t.ai_limit}" title="יצירת שאלות באתר">AI ${t.ai_enabled?`פעיל · ${t.ai_used}/${t.ai_limit}`:"כבוי"}</button>`:""}${t.is_admin?"":t.status!=="approved"?`<button class="primary sm" data-e="${esc(t.email)}" data-s="approved">אישור</button>`:""}${t.is_admin?"":t.status!=="blocked"?`<button class="ghost sm" data-e="${esc(t.email)}" data-s="blocked">חסימה</button>`:""}</div></div>`).join("") || `<div class="empty"><b>אין עדיין מורים</b></div>`}
     </div></div>`;
   $$("#tab button[data-ai]").forEach(b => b.onclick = async () => {
@@ -2505,7 +2505,7 @@ function feedRow(i, isNew){
 function sFeed(d){
   const it = [], now = Date.now();
   (d.assignments||[]).forEach(a => { const h = `#/s/${a.id}`, st = a.ext?.st;
-    if(a.opened && a.is_open && !a.attempts && !a.missed) it.push({ at:a.opened, c:"var(--pri)", t:`משימה חדשה: ${esc(a.title)}`, s: a.due_at ? `להגשה ${relDue(a.due_at)}` : "אפשר להתחיל עכשיו", h });
+    if(a.opened && a.is_open && !a.attempts && !a.missed) it.push({ at:a.opened, c:"var(--pri)", t:`מטלה חדשה: ${esc(a.title)}`, s: a.due_at ? `להגשה ${relDue(a.due_at)}` : "אפשר להתחיל עכשיו", h });
     if(a.is_open && a.due_at && !a.attempts && !isPast(a.due_at) && new Date(a.due_at) - now < 864e5) it.push({ at:new Date(new Date(a.due_at) - 864e5).toISOString(), c:"var(--warn,#E8A10B)", t:`תזכורת: ${esc(a.title)}`, s:`ההגשה נסגרת ${relDue(a.due_at)}. עוד לא הגשת`, h });
     if(a.missed && (!st || st === "invited")) it.push({ at: st === "invited" ? a.ext.inv : a.due_at, c:"var(--bad)", t: st === "invited" ? `פנייה מהמורה: ${esc(a.title)}` : `"${esc(a.title)}" הסתיימה ולא הגשת`, s:"אפשר לבקש הארכה, פעם אחת, עם הסבר קצר", h });
     if(st === "approved" && a.ext.until && !isPast(a.ext.until)) it.push({ at:a.ext.at, c:"var(--ok)", t:`ההארכה אושרה: ${esc(a.title)}`, s:`אפשר להגיש עד ${dm(a.ext.until)}`, h });
@@ -2528,7 +2528,7 @@ async function openBell(){
   setTimeout(() => { document.addEventListener("click", close); addEventListener("hashchange", close); document.addEventListener("keydown", esc_); });
   let f; try{ f = await loadFeed(true); }catch(e){ $(".bpl", p).innerHTML = `<p class="err" style="padding:14px 16px;margin:0">${esc(errMsg(e))}</p>`; return; }
   const cut = feedCut(f);
-  $(".bpl", p).innerHTML = f.items.length ? f.items.map(i => feedRow(i, new Date(i.at) > cut)).join("") : `<div class="empty" style="padding:22px 16px"><b>אין התראות</b>משימה שמסתיימת, תלמיד חדש או חשבון שננעל יופיעו כאן.</div>`;
+  $(".bpl", p).innerHTML = f.items.length ? f.items.map(i => feedRow(i, new Date(i.at) > cut)).join("") : `<div class="empty" style="padding:22px 16px"><b>אין התראות</b>מטלה שמסתיימת, תלמיד חדש או חשבון שננעל יופיעו כאן.</div>`;
   setBellCount(0);
   const drawPP = async () => { const el = $("#bpp", p); if(!el) return; const st = await tPushState().catch(()=>"na");
     el.innerHTML = st==="on" ? `<span class="tiny muted">פעיל בטלפון</span> <button type="button" class="ghost sm" id="bpoff">כיבוי</button>` : st==="off" ? `<button type="button" class="light sm" id="bpon">התראות לטלפון</button>` : "";
@@ -2546,7 +2546,7 @@ async function tPushOn(){
   const reg = await navigator.serviceWorker.register("/sw.js", { scope:"/" }); await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC) });
   const { error } = await sb.rpc("hw_teacher_push_save", { p_sub: sub.toJSON() }); if(error) throw error;
-  try{ reg.showNotification("ההתראות הופעלו", { body:"נודיע כאן כשמשימה מסתיימת וכשתלמיד מבקש הארכה", icon:"/icon-192.png", lang:"he", dir:"rtl" }); }catch(e){}
+  try{ reg.showNotification("ההתראות הופעלו", { body:"נודיע כאן כשמטלה מסתיימת וכשתלמיד מבקש הארכה", icon:"/icon-192.png", lang:"he", dir:"rtl" }); }catch(e){}
 }
 async function tPushOff(){ const sub = await pushSub().catch(()=>null); if(sub) await sb.rpc("hw_teacher_push_remove", { p_endpoint:sub.endpoint }); }
 async function tPushCard(){
@@ -2554,7 +2554,7 @@ async function tPushCard(){
   let x = 0; try{ x = +localStorage.getItem("hw-tpush-x") || 0; }catch(e){}
   if(Date.now() - x < 14*864e5) return;
   const st = await tPushState().catch(()=>"na"); if(!el.isConnected || st === "on" || st === "na") return;
-  el.innerHTML = `<div class="appcard"><div class="grow"><b>התראות לטלפון</b><div class="tiny muted">${st==="install" ? "באייפון צריך קודם להוסיף את AlfaMath למסך הבית. אחר כך נודיע לכם כשמשימה מסתיימת וכשתלמיד מבקש הארכה." : "נודיע לכם כשמשימה מסתיימת, כשתלמיד מבקש הארכה וכשמישהו לא הגיש גם אחריה."}</div></div><button class="primary sm" id="tpgo" type="button">${st==="install"?"איך מתקינים":"הפעלה"}</button><button class="ghost sm" id="tpx" type="button" aria-label="לא עכשיו">✕</button></div>`;
+  el.innerHTML = `<div class="appcard"><div class="grow"><b>התראות לטלפון</b><div class="tiny muted">${st==="install" ? "באייפון צריך קודם להוסיף את AlfaMath למסך הבית. אחר כך נודיע לכם כשמטלה מסתיימת וכשתלמיד מבקש הארכה." : "נודיע לכם כשמטלה מסתיימת, כשתלמיד מבקש הארכה וכשמישהו לא הגיש גם אחריה."}</div></div><button class="primary sm" id="tpgo" type="button">${st==="install"?"איך מתקינים":"הפעלה"}</button><button class="ghost sm" id="tpx" type="button" aria-label="לא עכשיו">✕</button></div>`;
   $("#tpx").onclick = () => { try{ localStorage.setItem("hw-tpush-x", String(Date.now())); }catch(e){} el.innerHTML = ""; };
   $("#tpgo").onclick = async () => { if(st === "install") return appOffer("כדי לקבל התראות לטלפון, מוסיפים את AlfaMath למסך הבית ופותחים משם.");
     try{ await tPushOn(); el.innerHTML = ""; toast("ההתראות לטלפון הופעלו"); }catch(e){ toast(errMsg(e)); } };
@@ -2569,7 +2569,7 @@ async function openSBell(){
   let d; try{ d = await loadHome(true); }catch(e){ $(".bpl", p).innerHTML = `<p class="err" style="padding:14px 16px;margin:0">${esc(errMsg(e))}</p>`; return; }
   const items = sFeed(d), cut = sCut(d);
   $(".bpl", p).innerHTML = items.length ? items.map(i => `<a class="bitem ${new Date(i.at) > cut ? "new" : ""}" href="${i.h}"><span class="sq" style="background:${i.c}"></span><span class="grow"><b>${i.t}</b>${i.s?`<span class="tiny muted" style="display:block">${i.s}</span>`:""}<span class="tiny" style="display:block;color:var(--faint);margin-top:2px">${ago(i.at)}</span></span></a>`).join("")
-    : `<div class="empty" style="padding:22px 16px"><b>אין התראות</b>משימה חדשה, תזכורת לפני הגשה או הודעה מהמורה יופיעו כאן.</div>`;
+    : `<div class="empty" style="padding:22px 16px"><b>אין התראות</b>מטלה חדשה, תזכורת לפני הגשה או הודעה מהמורה יופיעו כאן.</div>`;
   setBellCount(0);
   rpcS("hw_student_notif_seen", {}).then(t => { if(HOME && t) HOME.seen = t; }, () => {});
 }
@@ -2606,7 +2606,7 @@ async function loadAll(){
   D.studentHist = st => D.asgFor(st.class_id).filter(a=>a.mode!=="practice").map(a=>D.last[st.id+"|"+a.id]).filter(Boolean).sort((x,y)=>new Date(x.created_at)-new Date(y.created_at)).map(D.eff);
   D.missed = st => D.asgFor(st.class_id).filter(a=>D.isMissed(st, a));
   D.risk = st => { const h = D.studentHist(st), avg = D.studentAvg(st), miss = D.missed(st).length, why = [];
-    if(miss >= 2) why.push(`לא הגיש ${miss} משימות`); if(avg != null && avg < 60) why.push(`ממוצע ${avg}`);
+    if(miss >= 2) why.push(`לא הגיש ${miss} מטלות`); if(avg != null && avg < 60) why.push(`ממוצע ${avg}`);
     if(h.length >= 2 && h[h.length-2] - h[h.length-1] >= 15) why.push(`ירידה של ${h[h.length-2]-h[h.length-1]} נקודות`); return why; };
   return D;
 }
@@ -2618,8 +2618,8 @@ async function teacherHome(){
   let D; try{ D = await loadAll(); }catch(e){ if(seq===navSeq) app().innerHTML = `<div class="card"><div class="bd"><p class="err">הטעינה נכשלה: ${esc(errMsg(e))}</p></div></div>`; return; }
   if(seq!==navSeq) return;
   app().innerHTML = `
-    <div class="row pgh"><h1 class="grow">לוח ניהול</h1><button class="primary" id="new">משימה חדשה</button></div>
-    <div class="tabs home" role="tablist"><button role="tab" data-t="o">סקירה</button><button role="tab" data-t="a">משימות</button><button role="tab" data-t="c">כיתות</button><button role="tab" data-t="b">מאגר שאלות</button>${TEACHER?.is_admin?`<button role="tab" data-t="t">מורים</button>`:""}</div>
+    <div class="row pgh"><h1 class="grow">לוח ניהול</h1><button class="primary" id="new">מטלה חדשה</button></div>
+    <div class="tabs home" role="tablist"><button role="tab" data-t="o">סקירה</button><button role="tab" data-t="a">מטלות</button><button role="tab" data-t="c">כיתות</button><button role="tab" data-t="b">מאגר שאלות</button>${TEACHER?.is_admin?`<button role="tab" data-t="t">מורים</button>`:""}</div>
     <div id="tab"></div>`;
   $("#new").onclick = () => newAssignment(D);
   const show = t => {
@@ -2659,15 +2659,15 @@ function assignWizard(start){
   let reach = +ss(key) || 0;
   if(!A._new) reach = Math.max(reach, A.title ? 1 : 0, method ? 2 : 0, Q.length ? 3 : 0);
   let cur = start != null ? Math.min(start, reach) : Math.min(reach, 4);
-  const MN = { ai:"בנייה עם AI", json:"ייבוא JSON", manual:"בנייה ידנית", bank:"שאלות מהמאגר" }, mName = { homework:"שיעורי בית", exam:"מבחן", practice:"תרגול חופשי" };
+  const MN = { ai:"בנייה עם AI", json:"ייבוא JSON", manual:"בנייה ידנית", bank:"שאלות מהמאגר" }, mName = { homework:"מטלה", exam:"מבחן", practice:"תרגול חופשי" };
   const summary = i => i===0 ? [A.title, mName[A.mode], CL.filter(c=>ACL.includes(c.id)).map(c=>c.name).join(", ") || (A.folder_id ? "" : "בלי כיתה"), A.folder_id ? "המאגר שלי" : ""].filter(Boolean).join(" · ")
     : i===1 ? (MN[method] || "") : i===2 ? (Q.length ? `${Q.length} שאלות` : "")
     : i===3 ? [A.mode==="practice" ? "בלי הגבלת ניסיונות" : A.max_attempts ? (A.max_attempts===1 ? "הגשה אחת" : `${A.max_attempts} ניסיונות`) : "ללא הגבלה", A.time_limit_min ? `${A.time_limit_min} דקות` : "", A.show_results ? "ציון מוצג" : "ציון מוסתר"].filter(Boolean).join(" · ") : "";
   const CHK = `<svg class="ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-  app().innerHTML = `${backBtn("כל המשימות","#/teacher?tab=a")}
-    <div class="wtitle"><h1 id="ttl">${A._new ? "משימה חדשה" : esc(A.title)}</h1><span class="chip" title="התלמידים יראו את המשימה רק אחרי הפרסום">טיוטה</span>${A._new ? "" : `<span class="grow"></span><button type="button" class="ghost sm" id="wprint">הדפסה</button><button type="button" class="ghost sm danger" id="wdel">מחיקת הטיוטה</button>`}</div>
+  app().innerHTML = `${backBtn("כל המטלות","#/teacher?tab=a")}
+    <div class="wtitle"><h1 id="ttl">${A._new ? "מטלה חדשה" : esc(A.title)}</h1><span class="chip" title="התלמידים יראו את המטלה רק אחרי הפרסום">טיוטה</span>${A._new ? "" : `<span class="grow"></span><button type="button" class="ghost sm" id="wprint">הדפסה</button><button type="button" class="ghost sm danger" id="wdel">מחיקת הטיוטה</button>`}</div>
     <div class="wiz" id="wiz">${STEPS.map((t,i)=>`<section class="wstep" data-i="${i}"><button type="button" class="wsh" aria-expanded="false"><span class="wnum"><span class="n">${i+1}</span>${CHK}</span><span class="grow"><b>${t}</b><span class="wsum"></span></span><span class="wedit">עריכה</span></button><div class="wsb"><div class="wsbi"></div></div></section>`).join("")}</div>
-    <div class="wbar" id="wbar" role="navigation" aria-label="התקדמות בבניית המשימה"><button type="button" class="light" id="wb">חזרה</button><div class="wbi"><div class="wbt" id="wbt" aria-live="polite"></div><div class="wbp">${STEPS.map(()=>"<i></i>").join("")}</div></div><button type="button" class="primary" id="wf">המשך</button></div>`;
+    <div class="wbar" id="wbar" role="navigation" aria-label="התקדמות בבניית המטלה"><button type="button" class="light" id="wb">חזרה</button><div class="wbi"><div class="wbt" id="wbt" aria-live="polite"></div><div class="wbp">${STEPS.map(()=>"<i></i>").join("")}</div></div><button type="button" class="primary" id="wf">המשך</button></div>`;
   const secs = $$(".wstep"), body = i => $(".wsbi", secs[i]);
   const paint = () => secs.forEach((sec, i) => {
     sec.classList.toggle("open", i===cur); sec.classList.toggle("done", i<reach && i!==cur); sec.classList.toggle("locked", i>reach);
@@ -2694,22 +2694,22 @@ function assignWizard(start){
     const b = body(i);
     unsaved = false; b.oninput = b.onchange = () => { if(i === 0 || i === 3) unsaved = true; };
     if(i === 0){ b.innerHTML = `${A._new ? `<div class="jbanner"><div class="grow"><b>יש לכם JSON מ-ChatGPT?</b><div class="muted small">הייבוא ממלא בבת אחת את הפרטים, ההגדרות והשאלות.</div></div><button type="button" class="light sm" id="wjson">ייבוא JSON</button></div>` : ""}<div id="tab"></div>`; tabSettings("details");
-      if($("#wjson")) $("#wjson").onclick = async () => { if($("#s_title")?.value.trim() && !(await ask(`<h2>לעבור לייבוא?</h2><p class="muted">מה שכתבתם כאן לא יישמר. הייבוא יוצר משימה חדשה מהקובץ.</p>`, "מעבר לייבוא", "ביטול"))) return;
+      if($("#wjson")) $("#wjson").onclick = async () => { if($("#s_title")?.value.trim() && !(await ask(`<h2>לעבור לייבוא?</h2><p class="muted">מה שכתבתם כאן לא יישמר. הייבוא יוצר מטלה חדשה מהקובץ.</p>`, "מעבר לייבוא", "ביטול"))) return;
         $("#s_title").value = ""; unsaved = false; importJson(); }; }
     if(i === 1){
       const IC_ = { ai:`<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>`, json:`<path d="M8 4H6.5A1.5 1.5 0 0 0 5 5.5v4L3.5 12 5 14.5v4A1.5 1.5 0 0 0 6.5 20H8"/><path d="M16 4h1.5A1.5 1.5 0 0 1 19 5.5v4l1.5 2.5-1.5 2.5v4a1.5 1.5 0 0 1-1.5 1.5H16"/>`, manual:`<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>`, bank:`<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>` };
       const opt = (m, t, d) => `<button type="button" class="mopt ${method===m?"on":""}" role="radio" aria-checked="${method===m}" data-m="${m}"><span class="mic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${IC_[m]}</svg></span><span class="grow"><b>${t}</b><small>${d}</small></span><span class="mradio" aria-hidden="true"></span></button>`;
       b.innerHTML = `<p class="qhow">איך תרצו לבנות את השאלות?</p><div class="mopts" role="radiogroup" aria-label="שיטת בנייה">
         ${opt("ai", "בנייה עם AI", "כותבים על מה השאלות, וה-AI מכין אותן")}${opt("json", "ייבוא JSON", "יש לכם תשובה מ-ChatGPT? מדביקים, והשאלות מזוהות לבד")}${opt("manual", "בנייה ידנית", "כותבים שאלה אחר שאלה")}${opt("bank", "שאלות מהמאגר", "בוחרים שאלות מוכנות של מורים")}</div>
-        ${Q.length ? `<p class="muted small" style="margin:12px 0 0">כבר יש במשימה ${Q.length} שאלות. השיטה שתבחרו תוסיף עליהן.</p>` : ""}`;
+        ${Q.length ? `<p class="muted small" style="margin:12px 0 0">כבר יש במטלה ${Q.length} שאלות. השיטה שתבחרו תוסיף עליהן.</p>` : ""}`;
       $$(".mopt", b).forEach(o => o.onclick = () => { method = o.dataset.m; ss(mkey, method); $$(".mopt", b).forEach(x => { x.classList.toggle("on", x === o); x.setAttribute("aria-checked", String(x === o)); }); bar(); });
     }
     if(i === 2){ b.innerHTML = `<div id="tab"></div>`; tabQuestions(method || "manual"); }
-    if(i === 3){ b.innerHTML = `<p class="muted small" style="margin:0 0 8px">ההגדרות כבר מותאמות לסוג המשימה. אפשר פשוט להמשיך.</p><div id="tab"></div>`; tabSettings("settings"); }
+    if(i === 3){ b.innerHTML = `<p class="muted small" style="margin:0 0 8px">ההגדרות כבר מותאמות לסוג המטלה. אפשר פשוט להמשיך.</p><div id="tab"></div>`; tabSettings("settings"); }
     if(i === 4){ b.innerHTML = `<div class="card"><div class="bd"><div id="wcls"></div><div id="wpub"></div>
-        <div class="wsonly"><b>רק דף עבודה?</b><div class="muted small" style="margin:2px 0 10px">אפשר להדפיס או לשמור כ-PDF בלי לפרסם. המשימה נשארת טיוטה, ורק אתם רואים אותה.</div>
+        <div class="wsonly"><b>רק דף עבודה?</b><div class="muted small" style="margin:2px 0 10px">אפשר להדפיס או לשמור כ-PDF בלי לפרסם. המטלה נשארת טיוטה, ורק אתם רואים אותה.</div>
         <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="light sm" id="wpr1">הדפסה</button><button type="button" class="light sm" id="wpr2">הדפסה עם תשובות</button><button type="button" class="ghost sm" id="wkeep">שמירה בלי לפרסם</button></div></div></div></div>
-        <h3 style="margin:18px 0 8px">כך התלמידים יראו את המשימה</h3><div id="tab"></div>`;
+        <h3 style="margin:18px 0 8px">כך התלמידים יראו את המטלה</h3><div id="tab"></div>`;
       drawCls(); drawPublish(); tabPreview();
       $("#wpr1").onclick = () => go("#/teacher/print/" + A.id); $("#wpr2").onclick = () => go("#/teacher/print/" + A.id + "?key=1");
       $("#wkeep").onclick = () => { if(A.folder_id) window.AFILT = "__mine"; toast("נשמר כטיוטה. התלמידים לא רואים אותה"); go("#/teacher?tab=a"); }; }
@@ -2730,7 +2730,7 @@ function assignWizard(start){
   const work = async fn => { busyNow = true; bar(); try{ await fn(); } finally { busyNow = false; bar(); } };
   /* saving the open step; true when it is safely stored */
   const save0 = async () => {
-      if(!$("#s_title").value.trim()){ $("#s_title").focus(); toast("תנו שם למשימה"); return false; }
+      if(!$("#s_title").value.trim()){ $("#s_title").focus(); toast("תנו שם למטלה"); return false; }
       const mode = $("#s_mode button.on")?.dataset.m || "homework", changed = A._new || mode !== A.mode;
       if(A._new){
         const shelf = $("#s_mine")?.checked ? await myShelf() : null;
@@ -2770,7 +2770,7 @@ function assignWizard(start){
   let pubCls = null;
   const drawCls = () => { const el = $("#wcls"); if(!el) return; if(ACL.length){ el.innerHTML = ""; pubCls = null; return; }
     pubCls = [];
-    el.innerHTML = `<b>לאיזו כיתה לשלוח?</b><div class="muted small" style="margin:2px 0 8px">המשימה עוד לא משויכת לכיתה. התלמידים יראו אותה ויקבלו התראה רק אחרי הפרסום.</div>
+    el.innerHTML = `<b>לאיזו כיתה לשלוח?</b><div class="muted small" style="margin:2px 0 8px">המטלה עוד לא משויכת לכיתה. התלמידים יראו אותה ויקבלו התראה רק אחרי הפרסום.</div>
       ${CL.length ? CL.map(c=>`<label class="chk" style="margin:6px 0"><input type="checkbox" class="wp_cls" value="${c.id}"><span>${esc(c.name)}</span></label>`).join("") : `<p class="muted small">אין עדיין כיתות. אפשר להדפיס את הדף בלי לשלוח.</p>`}<div style="height:16px"></div>`;
     $$(".wp_cls", el).forEach(x => x.onchange = () => { pubCls = $$(".wp_cls:checked", el).map(y => y.value); });
   };
@@ -2779,16 +2779,16 @@ function assignWizard(start){
     if(A.mode === "practice"){ el.innerHTML = `<b>תרגול חופשי</b><div class="muted small">אין מועד סיום: התרגול נשאר פתוח, ותוכלו לסגור אותו מתי שתרצו.</div>`; pubDue = null; return; }
     const at = n => { const d = new Date(); d.setDate(d.getDate()+n); d.setHours(22,0,0,0); return d; };
     const pre = A.due_at && !isPast(A.due_at) ? new Date(A.due_at) : at(7); pubDue = pre.toISOString();
-    el.innerHTML = `<b>מתי המשימה נגמרת?</b><div class="muted small" style="margin:2px 0 10px">במועד הזה ההגשה נסגרת, מי שלא הגיש נחשב 0, והסיכום מחכה לכם בסקירה.</div>
+    el.innerHTML = `<b>מתי המטלה נגמרת?</b><div class="muted small" style="margin:2px 0 10px">במועד הזה ההגשה נסגרת, מי שלא הגיש נחשב 0, והסיכום מחכה לכם בסקירה.</div>
       <div class="row" style="flex-wrap:wrap;gap:8px" id="dq">${[[1,"מחר"],[3,"בעוד 3 ימים"],[7,"בעוד שבוע"],[14,"בעוד שבועיים"]].map(([n,l])=>`<button type="button" class="light sm" data-n="${n}">${l}</button>`).join("")}<button type="button" class="light sm" data-n="0">ללא מועד סיום</button></div>
       <label class="f" for="wp_v">תאריך ושעה</label><input id="wp_v" type="datetime-local" style="font-size:16px" value="${toLoc(pre)}">
-      <p class="tiny muted" id="wp_none" hidden style="margin:6px 0 0">המשימה תישאר פתוחה עד שתסגרו אותה.</p>`;
+      <p class="tiny muted" id="wp_none" hidden style="margin:6px 0 0">המטלה תישאר פתוחה עד שתסגרו אותה.</p>`;
     $$("#dq button", el).forEach(b => b.onclick = () => { const n = +b.dataset.n; $$("#dq button", el).forEach(x => x.classList.toggle("on", x === b));
       $("#wp_v", el).disabled = !n; $("#wp_none", el).hidden = !!n; if(n){ $("#wp_v", el).value = toLoc(at(n)); pubDue = at(n).toISOString(); } else pubDue = null; });
     $("#wp_v", el).onchange = () => { const v = new Date($("#wp_v", el).value); pubDue = isNaN(v) ? undefined : v.toISOString(); };
   };
   const publish = async () => {
-    if(!Q.length) return toast("אין שאלות במשימה");
+    if(!Q.length) return toast("אין שאלות במטלה");
     if(!ACL.length){
       if(!pubCls?.length) return toast("בחרו כיתה לשליחה, או השאירו את זה כדף עבודה");
       const r = await sb.from("hw_assignment_classes").insert(pubCls.map(c=>({ assignment_id:A.id, class_id:c }))); if(r.error) return toast(r.error.message); ACL = pubCls;
@@ -2797,15 +2797,15 @@ function assignWizard(start){
     const { error } = await sb.from("hw_assignments").update({ is_open:true, ...(A.mode==="practice" ? {} : { due_at:pubDue }) }).eq("id", A.id);
     if(error) return toast(error.message);
     ss(key, "0"); secs[4].classList.add("done", "justdone"); window.WIZBAR = null; window.LEAVEGUARD = null;
-    setTimeout(() => { toast(A.opens_at && !isPast(A.opens_at) ? "מתוזמן. המשימה תיפתח לבד במועד" : "פורסם! התלמידים רואים את המשימה"); teacherAssignment(A.id + "?tab=results"); }, 650);
+    setTimeout(() => { toast(A.opens_at && !isPast(A.opens_at) ? "מתוזמן. המטלה תיפתח לבד במועד" : "פורסם! התלמידים רואים את המטלה"); teacherAssignment(A.id + "?tab=results"); }, 650);
   };
   $("#wf").onclick = next; $("#wb").onclick = back;
   const hasUnsaved = window.WIZUNSAVED = () => (cur === 0 && (A._new ? !!$("#s_title")?.value.trim() : unsaved)) || (cur === 2 && dirty) || (cur === 3 && unsaved);
   window.LEAVEGUARD = () => new Promise(res => {
     if(!$("#wiz") || !hasUnsaved()) return res(true);
-    const d = sheet(`<h2>לצאת מבניית המשימה?</h2><p class="muted" style="margin:4px 0 16px">יש שינויים בשלב "${STEPS[cur]}" שעוד לא נשמרו.</p>
+    const d = sheet(`<h2>לצאת מבניית המטלה?</h2><p class="muted" style="margin:4px 0 16px">יש שינויים בשלב "${STEPS[cur]}" שעוד לא נשמרו.</p>
       <div style="display:grid;gap:10px"><button type="button" class="primary" id="lv_save">שמירה בטיוטות ויציאה</button><button type="button" class="light" id="lv_drop" style="color:var(--bad)">יציאה בלי לשמור</button><button type="button" class="ghost" id="lv_stay">המשך בנייה</button></div>
-      <p class="tiny muted" style="margin:12px 0 0">טיוטות נמצאות בלשונית משימות, ואפשר להמשיך אותן בכל זמן.</p>`);
+      <p class="tiny muted" style="margin:12px 0 0">טיוטות נמצאות בלשונית מטלות, ואפשר להמשיך אותן בכל זמן.</p>`);
     let done = false; const fin = v => { if(done) return; done = true; res(v); if(d.open) d.close(); };
     d.addEventListener("close", () => fin(false), { once:true });
     $("#lv_stay", d).onclick = () => fin(false);
@@ -2828,7 +2828,7 @@ function assignWizard(start){
   paint(); render(cur);
 }
 function tabOverview(D){
-  setTimeout(() => { const t = $("#tab"); if(t && !$("#wlc")){ t.insertAdjacentHTML("afterbegin", welcomeCard("hw-help-t", "כל מה שאפשר לעשות באתר בכמה דקות: כיתות, משימות, בניית שאלות עם AI, ציונים והמאגר המשותף.")); bindWelcome("hw-help-t", "teachers"); } });
+  setTimeout(() => { const t = $("#tab"); if(t && !$("#wlc")){ t.insertAdjacentHTML("afterbegin", welcomeCard("hw-help-t", "כל מה שאפשר לעשות באתר בכמה דקות: כיתות, מטלות, בניית שאלות עם AI, ציונים והמאגר המשותף.")); bindWelcome("hw-help-t", "teachers"); } });
   const cname = Object.fromEntries(D.classes.map(c=>[c.id,c.name]));
   const stsOf = a => a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id));
   const clsNames = a => a.hw_assignment_classes.map(x=>cname[x.class_id]).filter(Boolean).join(", ");
@@ -2885,16 +2885,16 @@ function tabOverview(D){
     <div class="ovt" id="ovt" role="tablist"></div>
     <div class="card key ovp" id="todoc" ${todoL.length+qrepL.length?"":"hidden"}><div class="hd"><h2>דורש טיפול</h2><span class="chip bad">${todoL.length+qrepL.length||""}</span></div><div id="todol">${todoL.join("")}${qrepL.join("")}</div></div>
     ${ended.length?`<div class="card key endcard ovp" id="endc"><div class="hd"><h2>הסתיימו, מחכות לסקירה</h2><span class="chip sun">${ended.length}</span></div><div id="endl">${byClass(ended, endedRow, "e", endedExtra)}</div>
-      <div class="tiny muted" style="padding:10px 20px 14px">משימה יורדת מכאן כשמסמנים "סיימתי לעבור", או לבד שבוע אחרי הסיום. כל המשימות נשארות בלשונית משימות.</div></div>`:""}
+      <div class="tiny muted" style="padding:10px 20px 14px">מטלה יורדת מכאן כשמסמנים "סיימתי לעבור", או לבד שבוע אחרי הסיום. כל המטלות נשארות בלשונית מטלות.</div></div>`:""}
     <div class="card ovp" id="actc"><div class="hd"><h2>פעילות עכשיו</h2><span class="chip">${active.length}</span></div>
-      ${active.length ? byClass(active, activeRow, "a", activeExtra) : `<div class="empty"><b>אין משימות פעילות</b>משימה שתפרסמו תופיע כאן, עם כמה תלמידים כבר הגישו.<div style="margin-top:12px"><button class="primary sm" id="ovnew">משימה חדשה</button></div></div>`}</div>
+      ${active.length ? byClass(active, activeRow, "a", activeExtra) : `<div class="empty"><b>אין מטלות פעילות</b>מטלה שתפרסמו תופיע כאן, עם כמה תלמידים כבר הגישו.<div style="margin-top:12px"><button class="primary sm" id="ovnew">מטלה חדשה</button></div></div>`}</div>
     <button type="button" class="card riskbtn" id="riskb"><span class="sq" style="background:${risk.length?"var(--bad)":"var(--ok)"}"></span><span class="grow" style="text-align:start"><b>תלמידים בסיכון</b><span class="tiny muted" style="display:block">${risk.length?`${risk.slice(0,3).map(x=>esc(x.st.display_name)).join(", ")}${risk.length>3?" ועוד":""}`:"אין כרגע. תלמיד שלא מגיש או שהציון שלו יורד יופיע כאן."}</span></span><span class="chip ${risk.length?"bad":""}">${risk.length}</span>${IC.chev}</button>
     <div class="card"><div class="hd"><h2>הכיתות שלי</h2></div><div class="bd"><div class="tiles">
       ${D.classes.map(c=>{ const sts = D.studentsOf(c.id); const avgs = sts.map(D.studentAvg).filter(x=>x!=null); const avg = avgs.length ? Math.round(avgs.reduce((s,x)=>s+x,0)/avgs.length) : null;
         return `<div class="tile" data-href="#/teacher/c/${c.id}"><div class="row"><div class="t grow">${esc(c.name)}</div>${avg!=null?gbadge(avg):""}</div>
-          <div class="tiny muted" style="margin-top:6px">${sts.length} תלמידים${(n => n ? ` · ${n} ${n===1?"משימה פעילה":"משימות פעילות"}` : "")(D.asgFor(c.id).filter(a=>a.mode!=="practice" && aState(a)==="active").length)}</div></div>`; }).join("") || `<p class="muted">עוד אין כיתות.</p>`}
+          <div class="tiny muted" style="margin-top:6px">${sts.length} תלמידים${(n => n ? ` · ${n} ${n===1?"מטלה פעילה":"מטלות פעילות"}` : "")(D.asgFor(c.id).filter(a=>a.mode!=="practice" && aState(a)==="active").length)}</div></div>`; }).join("") || `<p class="muted">עוד אין כיתות.</p>`}
     </div></div></div>
-    <div class="card"><div class="bd row" style="flex-wrap:wrap;gap:12px"><div class="grow" style="min-width:220px"><b>הנתונים שלכם</b><div class="tiny muted">קובץ אקסל עם גיליון ציונים לכל כיתה ורשימת המשימות. טוב לתעודות, לישיבות ולשמירת עותק.</div></div><button class="light sm" id="bkp">הורדת הנתונים שלי</button></div></div>`;
+    <div class="card"><div class="bd row" style="flex-wrap:wrap;gap:12px"><div class="grow" style="min-width:220px"><b>הנתונים שלכם</b><div class="tiny muted">קובץ אקסל עם גיליון ציונים לכל כיתה ורשימת המטלות. טוב לתעודות, לישיבות ולשמירת עותק.</div></div><button class="light sm" id="bkp">הורדת הנתונים שלי</button></div></div>`;
   $$("[data-href]", $("#tab")).forEach(el => el.onclick = () => go(el.dataset.href));
   $$("[data-go]", $("#tab")).forEach(el => el.onclick = () => go(el.dataset.go));
   const nb = $("#ovnew"); if(nb) nb.onclick = () => newAssignment(D);
@@ -2919,7 +2919,7 @@ function tabOverview(D){
     $$(".ovp").forEach(el => el.classList.toggle("ovhide", el.id !== sel));
     const tgt = $("#"+sel), none = !tgt || tgt.hidden; let em = $("#ovnone");
     if(!em){ box.insertAdjacentHTML("afterend", `<div class="card" id="ovnone"><div class="empty"></div></div>`); em = $("#ovnone"); }
-    em.hidden = !none; if(none) em.firstChild.innerHTML = sel === "todoc" ? "<b>אין מה לטפל עכשיו</b>דיווחים, בקשות הארכה ומי שמתעכב יופיעו כאן." : "<b>אין משימות שמחכות לסקירה</b>משימה שהסתיימה תופיע כאן עם מי שהגיש ומי לא.";
+    em.hidden = !none; if(none) em.firstChild.innerHTML = sel === "todoc" ? "<b>אין מה לטפל עכשיו</b>דיווחים, בקשות הארכה ומי שמתעכב יופיעו כאן." : "<b>אין מטלות שמחכות לסקירה</b>מטלה שהסתיימה תופיע כאן עם מי שהגיש ומי לא.";
     $$("[data-ov]", box).forEach(b => b.onclick = () => { if(b.dataset.ov === "risk") return openRisk(D, risk); window.OVSEL = b.dataset.ov; window.OVPICK = true; drawTiles(); });
     $("#riskb").style.display = "none"; };
   drawTiles(); window.OVTILES = drawTiles;
@@ -2927,8 +2927,8 @@ function tabOverview(D){
   const decide = async (key, action, until) => { const [aid, sid] = key.split("|"); const { error } = await sb.rpc("hw_teacher_ext_decide", { p_assignment:aid, p_student:sid, p_action:action, p_until:until||null }); if(error){ toast(errMsg(error)); return false; } FEED = null; return true; };
   const reload = async () => { try{ const nd = await loadAll(); Object.assign(D, nd); }catch(e){} tabOverview(D); };
   $$("[data-xok]", $("#tab")).forEach(b => b.onclick = async () => { const until = await pickUntil(b.dataset.n); if(!until) return; if(await decide(b.dataset.xok, "approve", until)){ toast(`ההארכה אושרה. ${b.dataset.n} יקבל/תקבל עדכון`); reload(); } });
-  $$("[data-xno]", $("#tab")).forEach(b => b.onclick = async () => { if(!(await ask(`<h2>לדחות את הבקשה?</h2><p>הציון של ${esc(b.dataset.n)} במשימה יישאר 0, והוא/היא יקבל/תקבל עדכון.</p>`, "דחייה", "ביטול"))) return; if(await decide(b.dataset.xno, "decline")){ toast("הבקשה נדחתה"); reload(); } });
-  $$("[data-xzero]", $("#tab")).forEach(b => b.onclick = async () => { if(!(await ask(`<h2>לסגור עם 0?</h2><p>המשימה של ${esc(b.dataset.n)} תיסגר והציון יישאר 0.</p>`, "סגירה עם 0", "ביטול"))) return; if(await decide(b.dataset.xzero, "zero")){ toast("נסגר עם 0"); reload(); } });
+  $$("[data-xno]", $("#tab")).forEach(b => b.onclick = async () => { if(!(await ask(`<h2>לדחות את הבקשה?</h2><p>הציון של ${esc(b.dataset.n)} במטלה יישאר 0, והוא/היא יקבל/תקבל עדכון.</p>`, "דחייה", "ביטול"))) return; if(await decide(b.dataset.xno, "decline")){ toast("הבקשה נדחתה"); reload(); } });
+  $$("[data-xzero]", $("#tab")).forEach(b => b.onclick = async () => { if(!(await ask(`<h2>לסגור עם 0?</h2><p>המטלה של ${esc(b.dataset.n)} תיסגר והציון יישאר 0.</p>`, "סגירה עם 0", "ביטול"))) return; if(await decide(b.dataset.xzero, "zero")){ toast("נסגר עם 0"); reload(); } });
   $$("[data-nudge]", $("#tab")).forEach(b => b.onclick = () => openNudge(D, D.assignments.find(x=>x.id===b.dataset.nudge)));
   $$("[data-qr]", $("#tab")).forEach(el => el.onclick = () => openQReports(D, el.dataset.qr, () => tabOverview(D)));
   $$("[data-sus]", $("#tab")).forEach(el => el.onclick = () => openSuspect(D, el.dataset.sus, () => tabOverview(D)));
@@ -3019,7 +3019,7 @@ function openReport(D, r){
 }
 function openRisk(D, risk){
   const by = D.classes.map(c=>({ c, list: risk.filter(x=>x.st.class_id===c.id) })).filter(g=>g.list.length);
-  const d = sheet(`<h2>תלמידים בסיכון</h2><p class="muted" style="margin:2px 0 8px">לא הגישו 2 משימות או יותר, ממוצע מתחת ל-60, או ירידה חדה בציון.</p>
+  const d = sheet(`<h2>תלמידים בסיכון</h2><p class="muted" style="margin:2px 0 8px">לא הגישו 2 מטלות או יותר, ממוצע מתחת ל-60, או ירידה חדה בציון.</p>
     ${by.length ? by.map(g=>`<h3 class="riskh">${esc(g.c.name)} <span class="chip bad">${g.list.length}</span></h3><div class="rows">${g.list.map(x=>{ const av = D.studentAvg(x.st); return `<div class="r" data-href="#/teacher/st/${x.st.id}"><div class="grow"><div class="t">${esc(x.st.display_name)}</div><div class="sub">${x.why.join(", ")}</div></div><div class="end">${av!=null?gbadge(av):""}${IC.chev}</div></div>`; }).join("")}</div>`).join("") : `<div class="empty"><b>אין תלמידים בסיכון</b>תלמיד שלא מגיש או שהציון שלו יורד יופיע כאן.</div>`}
     <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="light" id="rk_x">סגירה</button></div>`, true);
   $("#rk_x", d).onclick = () => d.close();
@@ -3032,7 +3032,7 @@ async function exportMyData(D){
     const X = await loadXlsx(), wb = X.utils.book_new(), used = new Set();
     const sheetName = n => { let base = String(n||"כיתה").replace(/[\[\]\*\?\/\\:]/g," ").trim().slice(0,28) || "כיתה", k = base, i = 2; while(used.has(k)) k = base.slice(0,26)+" "+(i++); used.add(k); return k; };
     const day = d => d ? new Date(d).toLocaleDateString("he-IL") : "";
-    const kind = a => a.mode==="exam" ? "מבחן" : a.mode==="practice" ? "תרגול" : "שיעורי בית";
+    const kind = a => a.mode==="exam" ? "מבחן" : a.mode==="practice" ? "תרגול" : "מטלה";
     D.classes.forEach(c => {
       const sts = D.studentsOf(c.id), asg = D.asgFor(c.id).filter(a=>a.mode!=="practice");
       const head = ["תלמיד/ה", "ממוצע משוקלל", ...asg.map(a => a.title + (+a.weight!==1 ? ` (משקל ${+a.weight})` : ""))];
@@ -3043,12 +3043,12 @@ async function exportMyData(D){
       X.utils.book_append_sheet(wb, ws, sheetName(c.name));
     });
     const cname = Object.fromEntries(D.classes.map(c=>[c.id,c.name]));
-    const list = [["משימה", "סוג", "כיתות", "מועד הגשה", "משקל", "הגישו"], ...D.assignments.map(a => { const sts = a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id)); return [a.title, kind(a), a.hw_assignment_classes.map(x=>cname[x.class_id]).filter(Boolean).join(", "), day(a.due_at), +a.weight||1, `${sts.filter(s=>D.last[s.id+"|"+a.id]).length} מתוך ${sts.length}`]; })];
+    const list = [["מטלה", "סוג", "כיתות", "מועד הגשה", "משקל", "הגישו"], ...D.assignments.map(a => { const sts = a.hw_assignment_classes.flatMap(x=>D.studentsOf(x.class_id)); return [a.title, kind(a), a.hw_assignment_classes.map(x=>cname[x.class_id]).filter(Boolean).join(", "), day(a.due_at), +a.weight||1, `${sts.filter(s=>D.last[s.id+"|"+a.id]).length} מתוך ${sts.length}`]; })];
     const wl = X.utils.aoa_to_sheet(list); wl["!cols"] = [{wch:30},{wch:12},{wch:26},{wch:12},{wch:8},{wch:12}];
-    X.utils.book_append_sheet(wb, wl, sheetName("כל המשימות"));
+    X.utils.book_append_sheet(wb, wl, sheetName("כל המטלות"));
     wb.Workbook = { Views: [{ RTL: true }] };
     X.writeFile(wb, `AlfaMath-ציונים-${new Date().toISOString().slice(0,10)}.xlsx`);
-    toast(`הקובץ ירד: ${D.classes.length} כיתות, ${D.assignments.length} משימות`);
+    toast(`הקובץ ירד: ${D.classes.length} כיתות, ${D.assignments.length} מטלות`);
   }catch(e){ toast(errMsg(e)); }
   if(b){ b.disabled = false; b.textContent = "הורדת הנתונים שלי"; }
 }
@@ -3063,7 +3063,7 @@ async function backupAll(){
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `alfamath-backup-${new Date().toISOString().slice(0,10)}.json`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
-    toast(`הגיבוי ירד: ${classes.length} כיתות, ${assignments.length} משימות, ${submissions.length} הגשות`);
+    toast(`הגיבוי ירד: ${classes.length} כיתות, ${assignments.length} מטלות, ${submissions.length} הגשות`);
   }catch(e){ toast("הגיבוי נכשל: " + errMsg(e)); }
   if(b){ b.disabled = false; b.textContent = "הורדת הנתונים שלי"; }
 }
@@ -3078,14 +3078,14 @@ function tabAssignments(D){
     return `${draft?`<div class="swrap" data-did="${a.id}"><button type="button" class="swdel" tabindex="-1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>מחיקה</button>`:""}<div class="r" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}
       <div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div>
         <div class="sub">${[a.due_at ? (isPast(a.due_at) ? "הסתיימה " : "עד ") + dm(a.due_at) : "", sts.length && aState(a) !== "draft" ? `הגישו ${n}/${sts.length}` : "", `${qn} שאלות`, !a.hw_assignment_classes.length && !a.folder_id ? '<span style="color:var(--bad)">לא משויכת לכיתה</span>' : ""].filter(Boolean).join(" · ")}</div></div>
-      <div class="end"><div class="hide-m" style="width:110px">${aState(a)==="active"||aState(a)==="ended"?`<div class="tiny muted">${n} מתוך ${sts.length} הגישו</div><div class="meter" style="margin-top:5px"><i style="width:${p}%"></i></div>`:""}</div>${["sched","closed"].includes(aState(a)) ? status(a) : ""}${IC.chev}</div></div>${draft?`<button type="button" class="ghost sm dtrash" data-dt="${a.id}" aria-label="מחיקת המשימה">מחיקה</button></div>`:""}`;
+      <div class="end"><div class="hide-m" style="width:110px">${aState(a)==="active"||aState(a)==="ended"?`<div class="tiny muted">${n} מתוך ${sts.length} הגישו</div><div class="meter" style="margin-top:5px"><i style="width:${p}%"></i></div>`:""}</div>${["sched","closed"].includes(aState(a)) ? status(a) : ""}${IC.chev}</div></div>${draft?`<button type="button" class="ghost sm dtrash" data-dt="${a.id}" aria-label="מחיקת המטלה">מחיקה</button></div>`:""}`;
   };
   $("#tab").innerHTML = `
     ${!D.classes.length ? `<div class="note">כדי שתלמידים יוכלו להצטרף, צרו קודם כיתה בלשונית "כיתות".</div>` : ""}
-    <div class="row" style="margin-top:16px"><input id="fq" type="text" class="grow" placeholder="חיפוש משימה" style="max-width:320px"><select id="fc" style="width:auto"><option value="">כל הכיתות</option>${D.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__mine">המאגר שלי</option></select></div>
+    <div class="row" style="margin-top:16px"><input id="fq" type="text" class="grow" placeholder="חיפוש מטלה" style="max-width:320px"><select id="fc" style="width:auto"><option value="">כל הכיתות</option>${D.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__mine">המאגר שלי</option></select></div>
     <div class="seg atabs" id="atabs" role="tablist" style="margin-top:12px"></div>
     <div id="alist"></div>
-    <p class="tiny muted touch-only" id="swhint" hidden>כדי למחוק משימה, החליקו את השורה שלה ימינה.</p>`;
+    <p class="tiny muted touch-only" id="swhint" hidden>כדי למחוק מטלה, החליקו את השורה שלה ימינה.</p>`;
   if(window.AFILT){ $("#fc").value = window.AFILT; window.AFILT = null; }
   const redraw = () => draw();
   const bindRows = root => {
@@ -3093,11 +3093,11 @@ function tabAssignments(D){
     /* drafts: swipe the row to reveal "delete" (phones), or the delete button on wide screens */
     const delDraft = async id => { const a = D.assignments.find(x=>x.id===id); if(!a) return;
       const n = D.subs.filter(x=>x.assignment_id===id).length, kids = new Set(D.subs.filter(x=>x.assignment_id===id && x.student_id).map(x=>x.student_id)).size, isDraft = aState(a) === "draft";
-      const msg = n ? `<p><b style="color:var(--bad)">למשימה יש ${n} הגשות של ${kids || n} תלמידים.</b> הן יימחקו, והציונים שלהן יירדו מהממוצעים.</p><p class="muted">אם רק רוצים שתלמידים לא יגישו יותר, עדיף לסגור את המשימה בדף שלה.</p>`
-        : `<p class="muted">${isDraft ? "הטיוטה והשאלות שבה יימחקו." : "המשימה והשאלות שבה יימחקו. עוד אין הגשות."} אי אפשר לבטל.</p>`;
-      if(!(await ask(`<h2>למחוק את ${isDraft ? "הטיוטה" : "המשימה"} "${esc(a.title)}"?</h2>${msg}`, n ? `מחיקה כולל ${n} הגשות` : "מחיקה", "ביטול", true))) return;
+      const msg = n ? `<p><b style="color:var(--bad)">למטלה יש ${n} הגשות של ${kids || n} תלמידים.</b> הן יימחקו, והציונים שלהן יירדו מהממוצעים.</p><p class="muted">אם רק רוצים שתלמידים לא יגישו יותר, עדיף לסגור את המטלה בדף שלה.</p>`
+        : `<p class="muted">${isDraft ? "הטיוטה והשאלות שבה יימחקו." : "המטלה והשאלות שבה יימחקו. עוד אין הגשות."} אי אפשר לבטל.</p>`;
+      if(!(await ask(`<h2>למחוק את ${isDraft ? "הטיוטה" : "המטלה"} "${esc(a.title)}"?</h2>${msg}`, n ? `מחיקה כולל ${n} הגשות` : "מחיקה", "ביטול", true))) return;
       const { error } = await sb.from("hw_assignments").delete().eq("id", id); if(error) return toast(error.message);
-      D.assignments = D.assignments.filter(x=>x.id!==id); D.subs = D.subs.filter(x=>x.assignment_id!==id); const w = $(`.swrap[data-did="${id}"]`); if(w){ w.classList.add("gone"); setTimeout(redraw, 280); } else redraw(); toast(isDraft ? "הטיוטה נמחקה" : "המשימה נמחקה"); };
+      D.assignments = D.assignments.filter(x=>x.id!==id); D.subs = D.subs.filter(x=>x.assignment_id!==id); const w = $(`.swrap[data-did="${id}"]`); if(w){ w.classList.add("gone"); setTimeout(redraw, 280); } else redraw(); toast(isDraft ? "הטיוטה נמחקה" : "המטלה נמחקה"); };
     $$(".swrap", root).forEach(w => { const r = $(".r", w), W = 96; let x0 = 0, y0 = 0, dx = 0, on = null;
       $(".swdel", w).onclick = () => delDraft(w.dataset.did);
       r.addEventListener("touchstart", e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = null; r.style.transition = "none"; }, { passive:true });
@@ -3134,9 +3134,9 @@ function tabAssignments(D){
     const order = [...D.classes.map(x=>x.id), "__mine", "__none"];
     const gs = [...groups.entries()].sort((x,y)=>order.indexOf(x[0])-order.indexOf(y[0]));
     const one = gs.length === 1 && c;
-    const emptyMsg = c === "__mine" && !list.length ? `<div class="empty"><b>המאגר שלך ריק</b>בפרטי משימה מסמנים "המאגר שלי" מתחת לכיתות. רק אתם רואים את המשימות שבו.</div>`
-      : !D.assignments.length ? `<div class="empty"><b>עוד אין משימות</b>צרו משימה, או שלחו ל-Claude דף עבודה והוא יכניס אותו לכאן.</div>`
-      : `<div class="empty"><b>${q ? "לא נמצאו משימות" : {active:"אין משימות פעילות",ended:"אין משימות שהסתיימו",practice:"אין משימות תרגול",draft:"אין טיוטות"}[TAB]}</b></div>`;
+    const emptyMsg = c === "__mine" && !list.length ? `<div class="empty"><b>המאגר שלך ריק</b>בפרטי מטלה מסמנים "המאגר שלי" מתחת לכיתות. רק אתם רואים את המטלות שבו.</div>`
+      : !D.assignments.length ? `<div class="empty"><b>עוד אין מטלות</b>צרו מטלה, או שלחו ל-Claude דף עבודה והוא יכניס אותו לכאן.</div>`
+      : `<div class="empty"><b>${q ? "לא נמצאו מטלות" : {active:"אין מטלות פעילות",ended:"אין מטלות שהסתיימו",practice:"אין מטלות תרגול",draft:"אין טיוטות"}[TAB]}</b></div>`;
     $("#alist").innerHTML = gs.length ? gs.map(([k,g]) => `<div class="agrp">${one ? "" : `<h3 class="agh">${esc(g.name)} <span class="muted">${g.rows.length}</span></h3>`}<div class="card" style="margin-top:6px"><div class="rows">${g.rows.join("")}</div></div></div>`).join("") : `<div class="card">${emptyMsg}</div>`;
     bindRows($("#alist"));
   };
@@ -3158,11 +3158,11 @@ function tabClasses(D){
     busy($("#ncgo"), true); const { data, error } = await sb.from("hw_classes").insert(v).select("id,name,join_code").single(); busy($("#ncgo"), false); if(error) return toast(error.message);
     /* step 1 folds into a green line, step 2 opens with the join link ready to send */
     $(".wsum", s1).textContent = data.name; $(".n", s1).textContent = "1"; s1.classList.remove("open"); s1.classList.add("done", "justdone"); $("#nch").setAttribute("aria-expanded", "false");
-    const link = siteBase()+"#/join/"+data.join_code, msg = `הכיתה "${data.name}" ב-AlfaMath: משימות, תרגול ומבחנים במקום אחד.\n${link}\nנכנסים, כותבים שם פרטי ושם משפחה, מאמתים את המייל פעם אחת וקובעים קוד סודי של 4 ספרות.\nקוד הכיתה: ${data.join_code}`;
+    const link = siteBase()+"#/join/"+data.join_code, msg = `הכיתה "${data.name}" ב-AlfaMath: מטלות, תרגול ומבחנים במקום אחד.\n${link}\nנכנסים, כותבים שם פרטי ושם משפחה, מאמתים את המייל פעם אחת וקובעים קוד סודי של 4 ספרות.\nקוד הכיתה: ${data.join_code}`;
     $("#nc2").innerHTML = `<div class="label">קוד הכיתה</div><div class="bigcode" style="margin:8px 0 14px">${data.join_code}</div>
       <p class="muted small" style="margin:0 0 12px">שלחו לתלמידים את הקישור. כל אחד נכנס, כותב את השם שלו וקובע קוד סודי. אפשר גם להוסיף שמות מראש בדף הכיתה.</p>
       <div class="qadd" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0"><a class="btn wa" href="${waShare(msg)}" target="_blank" rel="noopener">${IC.wa}שליחה בוואטסאפ</a><button type="button" class="light" id="nccp">העתקת הקישור</button></div>
-      <div class="wnav"><button type="button" class="light" id="ncfirst">משימה ראשונה לכיתה</button><span class="grow"></span><button type="button" class="primary" id="ncdone">לדף הכיתה</button></div>`;
+      <div class="wnav"><button type="button" class="light" id="ncfirst">מטלה ראשונה לכיתה</button><span class="grow"></span><button type="button" class="primary" id="ncdone">לדף הכיתה</button></div>`;
     s2.classList.remove("locked"); $(".wsh", s2).disabled = false; $(".wsh", s2).setAttribute("aria-expanded", "true"); setTimeout(() => { s2.classList.add("open"); s2.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start" }); }, 250);
     $("#nccp").onclick = () => copy(link, "הקישור הועתק");
     $("#ncdone").onclick = () => go("#/teacher/c/"+data.id);
@@ -3178,15 +3178,15 @@ function pickAssignment(D, n){
     const list = [...D.assignments].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
     const pre = store("hw-copy-target");
     if(!list.length){
-      d.innerHTML = `<h2>אין עדיין משימות</h2><p class="muted">כדי להעתיק שאלות צריך קודם ליצור משימה.</p><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="ghost" id="pkx">ביטול</button><button class="primary" id="pknew">משימה חדשה</button></div>`;
+      d.innerHTML = `<h2>אין עדיין מטלות</h2><p class="muted">כדי להעתיק שאלות צריך קודם ליצור מטלה.</p><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="ghost" id="pkx">ביטול</button><button class="primary" id="pknew">מטלה חדשה</button></div>`;
       d.showModal(); d.querySelector("#pkx").onclick = () => { d.close(); res(null); }; d.querySelector("#pknew").onclick = () => { d.close(); res(null); newAssignment(D); }; return;
     }
-    d.innerHTML = `<h2>להעתיק ${n} שאלות לאיזו משימה?</h2><p class="muted small" style="margin-top:0">השאלות יתווספו בסוף המשימה. אפשר לערוך אותן שם.</p>
+    d.innerHTML = `<h2>להעתיק ${n} שאלות לאיזו מטלה?</h2><p class="muted small" style="margin-top:0">השאלות יתווספו בסוף המטלה. אפשר לערוך אותן שם.</p>
       <div style="max-height:46vh;overflow:auto;border:1px solid var(--line)">${list.map(a=>`<label class="chk" style="margin:0;padding:12px 14px;border-bottom:1px solid var(--line)"><input type="radio" name="pk" value="${a.id}" ${a.id===pre?"checked":""}><span><b>${esc(a.title)}</b>${a.due_at?` <span class="muted small">· להגשה עד ${dm(a.due_at)}</span>`:""}</span></label>`).join("")}</div>
       <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="ghost" id="pkx">ביטול</button><button class="primary" id="pkgo">העתקה</button></div>`;
     d.showModal();
     d.querySelector("#pkx").onclick = () => { d.close(); res(null); };
-    d.querySelector("#pkgo").onclick = () => { const v = d.querySelector("input[name=pk]:checked")?.value; if(!v) return toast("בחרו משימה"); store("hw-copy-target", v); d.close(); res(v); };
+    d.querySelector("#pkgo").onclick = () => { const v = d.querySelector("input[name=pk]:checked")?.value; if(!v) return toast("בחרו מטלה"); store("hw-copy-target", v); d.close(); res(v); };
     d.oncancel = () => res(null);
   });
 }
@@ -3200,9 +3200,9 @@ async function bankSharedView(D){
       <select id="fg" style="width:auto"><option value="">כל השכבות</option>${GRADES.map(x=>`<option>${x}</option>`).join("")}</select>
       <select id="ft" style="width:auto;max-width:200px"><option value="">כל הנושאים</option></select>
       <input id="fq" type="search" placeholder="חיפוש שאלה" style="flex:1 1 160px;min-width:0"></div>
-    <p class="muted small" style="margin-top:10px">שאלות שמורים שיתפו ונבדקו. מסמנים ומעתיקים למשימה שלכם, ואת העותק אפשר לערוך בחופשיות.</p>
+    <p class="muted small" style="margin-top:10px">שאלות שמורים שיתפו ונבדקו. מסמנים ומעתיקים למטלה שלכם, ואת העותק אפשר לערוך בחופשיות.</p>
     <div class="card flat"><div class="bd" id="slist"><p class="muted">טוען…</p></div></div>
-    <div style="height:90px"></div><div class="dock bankdock" hidden><div class="in"><div class="grow small"><b id="ssel">0</b> נבחרו</div><button class="primary" id="scopy">העתקה למשימה…</button></div></div>`;
+    <div style="height:90px"></div><div class="dock bankdock" hidden><div class="in"><div class="grow small"><b id="ssel">0</b> נבחרו</div><button class="primary" id="scopy">העתקה למטלה…</button></div></div>`;
   bindBankSeg(D);
   const sel = new Set();
   const fillTopics = () => { $("#ft").innerHTML = `<option value="">כל הנושאים</option>` + Object.keys(TAX[$("#fs").value]||{}).map(x=>`<option>${x}</option>`).join(""); };
@@ -3212,7 +3212,7 @@ async function bankSharedView(D){
     if(error) return $("#slist").innerHTML = `<p class="err">${esc(errMsg(error))}</p>`;
     $("#slist").innerHTML = data.length ? data.map(x=>{ const s = toStudentQ({ ...x, answer:x.answer||{} }); return `<label class="q" style="display:flex;gap:12px;cursor:pointer"><input type="checkbox" data-id="${x.id}" ${sel.has(x.id)?"checked":""} style="width:18px;height:18px;margin-top:4px;accent-color:var(--ink);flex:none"><div class="grow">
       <div class="qmeta"><span class="chip acc">${esc(x.subtopic||x.topic)}</span><span>${[esc(x.grade)+(x.units?` ${esc(x.units)} יח"ל`:""), kindName(x.kind), x.uses?`${x.uses} מורים השתמשו`:"", x.mine?"שיתפתם":""].filter(Boolean).join(", ")}</span></div>
-      <div class="prompt">${esc(s.prompt)}</div>${figHtml(s.figure)}</div></label>`; }).join("") : `<div class="empty"><b>עוד אין שאלות כאן</b>המאגר מתמלא משאלות שמורים משתפים. אפשר לשתף שאלות שלכם מעורך המשימה או מ"השאלות שלי".</div>`;
+      <div class="prompt">${esc(s.prompt)}</div>${figHtml(s.figure)}</div></label>`; }).join("") : `<div class="empty"><b>עוד אין שאלות כאן</b>המאגר מתמלא משאלות שמורים משתפים. אפשר לשתף שאלות שלכם מעורך המטלה או מ"השאלות שלי".</div>`;
     math($("#slist"));
     $$("#slist input[type=checkbox]").forEach(cb => cb.onchange = () => { cb.checked ? sel.add(cb.dataset.id) : sel.delete(cb.dataset.id); $("#ssel").textContent = sel.size; $(".bankdock").hidden = !sel.size; });
   };
@@ -3231,7 +3231,7 @@ async function bankMySharesView(D){
   const { data, error } = await sb.rpc("hw_bank_mine"); if(error) return $("#mlist").innerHTML = `<p class="err">${esc(errMsg(error))}</p>`;
   const st = { pending:["ממתינה לבדיקה","warn"], flagged:["ממתינה לבדיקה","warn"], approved:["במאגר","ok"], rejected:["לא אושרה","bad"] };
   $("#mlist").innerHTML = data.length ? data.map(x=>`<div class="q"><div class="row tiny" style="gap:6px;margin-bottom:4px"><span class="chip ${st[x.status][1]}">${st[x.status][0]}</span><span class="chip acc">${esc(x.topic)}</span><span class="chip">${esc(x.grade)}</span>${x.uses?`<span class="muted">${x.uses} מורים השתמשו</span>`:""}<div class="grow"></div><button class="ghost danger sm" data-un="${x.id}">הסרה מהמאגר</button></div>
-    <div class="prompt">${esc(x.prompt)}</div>${x.status==="rejected"&&x.note?`<div class="note" style="margin:8px 0 0"><b>סיבה:</b> ${esc(x.note)}</div>`:""}</div>`).join("") : `<div class="empty"><b>עוד לא שיתפתם שאלות</b>בעורך המשימה לוחצים "שיתוף במאגר", או מסמנים "לשתף גם במאגר המשותף" כשבונים עם AI.</div>`;
+    <div class="prompt">${esc(x.prompt)}</div>${x.status==="rejected"&&x.note?`<div class="note" style="margin:8px 0 0"><b>סיבה:</b> ${esc(x.note)}</div>`:""}</div>`).join("") : `<div class="empty"><b>עוד לא שיתפתם שאלות</b>בעורך המטלה לוחצים "שיתוף במאגר", או מסמנים "לשתף גם במאגר המשותף" כשבונים עם AI.</div>`;
   math($("#mlist"));
   $$("[data-un]").forEach(b => b.onclick = async () => { if(!(await ask("<h2>להסיר את השאלה מהמאגר?</h2><p class='muted'>מורים שכבר העתיקו אותה ישמרו את העותק שלהם.</p>", "הסרה", "ביטול", true))) return;
     const { error } = await sb.rpc("hw_bank_unshare", { p_id:b.dataset.un }); if(error) return toast(errMsg(error)); bankMySharesView(D); });
@@ -3251,10 +3251,10 @@ async function tabBank(D){
   const topics = [...new Set(qs.map(q=>q.topic).filter(Boolean))].sort();
   $("#tab").innerHTML = `${bankSeg()}
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><input id="bq" type="search" placeholder="חיפוש שאלה" style="flex:1 1 180px;min-width:0"><select id="bt" style="flex:1 1 150px;width:auto"><option value="">כל הנושאים</option>${topics.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div>
-    <p class="muted small" style="margin-top:10px">כל השאלות מכל המשימות שלכם, כל שאלה פעם אחת. מסמנים שאלות, ואז מעתיקים אותן למשימה, משתפים אותן או מסתירים אותן מהרשימה.</p>
+    <p class="muted small" style="margin-top:10px">כל השאלות מכל המטלות שלכם, כל שאלה פעם אחת. מסמנים שאלות, ואז מעתיקים אותן למטלה, משתפים אותן או מסתירים אותן מהרשימה.</p>
     <p class="small" id="bhid" style="margin:4px 0 0"></p>
     <div class="card flat"><div class="bd" id="blist"></div></div>
-    <div style="height:90px"></div><div class="dock bankdock" hidden><div class="in"><div class="grow small"><b id="bsel">0</b> שאלות נבחרו</div><button class="ghost" id="bhide">הסתרה</button><button class="light" id="bshare">שיתוף</button><button class="primary" id="bcopy">העתקה למשימה…</button></div></div>`;
+    <div style="height:90px"></div><div class="dock bankdock" hidden><div class="in"><div class="grow small"><b id="bsel">0</b> שאלות נבחרו</div><button class="ghost" id="bhide">הסתרה</button><button class="light" id="bshare">שיתוף</button><button class="primary" id="bcopy">העתקה למטלה…</button></div></div>`;
   const sel = new Set();
   const draw = () => {
     const q = $("#bq").value.trim(), t = $("#bt").value;
@@ -3265,7 +3265,7 @@ async function tabBank(D){
     $("#bshare").hidden = $("#bcopy").hidden = showHidden;
     const list = qs.filter(x => !!x.bank_hidden === showHidden && (!q || x.prompt.includes(q)) && (!t || x.topic===t)).slice(0, 150);
     $("#blist").innerHTML = list.length ? list.map(x=>`<label class="q" style="display:flex;gap:12px;cursor:pointer"><input type="checkbox" data-id="${x.id}" ${sel.has(x.id)?"checked":""} style="width:18px;height:18px;margin-top:4px;accent-color:var(--ink);flex:none"><div class="grow">
-      <div class="qmeta">${x.topic?`<span class="chip acc">${esc(x.topic)}</span>`:""}<span>${[x.kind==="number"?"מספר":x.kind==="choice"?"אמריקאית":x.kind==="multi"?"כמה תשובות":"מילים", x.params?"מספרים שונים לכל תלמיד":"", (()=>{ const ns = [...new Set(x.copies.map(c=>aname[c.assignment_id]).filter(Boolean))]; return ns.length ? (ns.length>1 ? `ב-${ns.length} משימות: ` : "מתוך: ") + ns.map(esc).join(", ") : ""; })()].filter(Boolean).join(", ")}</span></div>
+      <div class="qmeta">${x.topic?`<span class="chip acc">${esc(x.topic)}</span>`:""}<span>${[x.kind==="number"?"מספר":x.kind==="choice"?"אמריקאית":x.kind==="multi"?"כמה תשובות":"מילים", x.params?"מספרים שונים לכל תלמיד":"", (()=>{ const ns = [...new Set(x.copies.map(c=>aname[c.assignment_id]).filter(Boolean))]; return ns.length ? (ns.length>1 ? `ב-${ns.length} מטלות: ` : "מתוך: ") + ns.map(esc).join(", ") : ""; })()].filter(Boolean).join(", ")}</span></div>
       <div class="prompt">${esc(x.prompt)}</div></div></label>`).join("") : `<div class="empty"><b>לא נמצאו שאלות</b></div>`;
     math($("#blist"));
     $$("#blist input[type=checkbox]").forEach(cb => cb.onchange = () => { cb.checked ? sel.add(cb.dataset.id) : sel.delete(cb.dataset.id); $("#bsel").textContent = sel.size; $(".bankdock").hidden = !sel.size; });
@@ -3274,7 +3274,7 @@ async function tabBank(D){
   $("#bhide").onclick = async () => {
     if(!sel.size) return toast("סמנו קודם שאלות");
     const groups = qs.filter(x=>sel.has(x.id)), ids = groups.flatMap(g=>g.copies.map(c=>c.id)), hide = !showHidden;
-    if(hide && !(await ask(`<h2>להסתיר ${groups.length===1?"שאלה אחת":`${groups.length} שאלות`} מהרשימה?</h2><p class="muted">השאלות נשארות במשימות, והתלמידים והציונים לא מושפעים. אפשר להחזיר אותן בכל רגע מ"שאלות מוסתרות".</p>`, "הסתרה"))) return;
+    if(hide && !(await ask(`<h2>להסתיר ${groups.length===1?"שאלה אחת":`${groups.length} שאלות`} מהרשימה?</h2><p class="muted">השאלות נשארות במטלות, והתלמידים והציונים לא מושפעים. אפשר להחזיר אותן בכל רגע מ"שאלות מוסתרות".</p>`, "הסתרה"))) return;
     const { error } = await sb.from("hw_questions").update({ bank_hidden:hide }).in("id", ids); if(error) return toast(errMsg(error));
     groups.forEach(g => { g.bank_hidden = hide; g.copies.forEach(c=>c.bank_hidden = hide); });
     sel.clear(); $("#bsel").textContent = 0; $(".bankdock").hidden = true;
@@ -3291,11 +3291,11 @@ async function tabBank(D){
     let pos = ex?.[0]?.position || 0;
     const { data:there } = await sb.from("hw_questions").select("prompt,kind,choices,answer").eq("assignment_id", to); const have = new Set((there||[]).map(qKey));
     const pickedQ = qs.filter(x=>sel.has(x.id)), fresh = pickedQ.filter(x=>!have.has(qKey(x)));
-    if(!fresh.length) return toast("כל השאלות שבחרתם כבר נמצאות במשימה הזו");
+    if(!fresh.length) return toast("כל השאלות שבחרתם כבר נמצאות במטלה הזו");
     const rows = fresh.map(x=>({ assignment_id:to, position:++pos, prompt:x.prompt, kind:x.kind, choices:x.choices, answer:x.answer, points:x.points, figure:x.figure, topic:x.topic, hint:x.hint, hint_penalty:x.hint_penalty, solution:x.solution, params:x.params }));
     const { error } = await sb.from("hw_questions").insert(rows);
     if(error) return toast(error.message);
-    toast(`הועתקו ${rows.length} שאלות${pickedQ.length>rows.length?`, ${pickedQ.length-rows.length} כבר היו במשימה`:""}`); go("#/teacher/a/"+to+"?tab=questions");
+    toast(`הועתקו ${rows.length} שאלות${pickedQ.length>rows.length?`, ${pickedQ.length-rows.length} כבר היו במטלה`:""}`); go("#/teacher/a/"+to+"?tab=questions");
   };
 }
 
@@ -3314,7 +3314,7 @@ async function teacherClass(id){
   const claimed = Object.fromEntries((ros?.students||[]).map(x=>[x.id, x.claimed]));
   if(seq!==navSeq) return;
   const joinLink = siteBase()+"#/join/"+c.join_code;
-  const joinMsg = `הכיתה "${c.name}" ב-AlfaMath: משימות, תרגול ומבחנים במקום אחד.\n${joinLink}\nנכנסים, כותבים שם פרטי ושם משפחה, מאמתים את המייל פעם אחת וקובעים קוד סודי של 4 ספרות.\nקוד הכיתה: ${c.join_code}`;
+  const joinMsg = `הכיתה "${c.name}" ב-AlfaMath: מטלות, תרגול ומבחנים במקום אחד.\n${joinLink}\nנכנסים, כותבים שם פרטי ושם משפחה, מאמתים את המייל פעם אחת וקובעים קוד סודי של 4 ספרות.\nקוד הכיתה: ${c.join_code}`;
   app().innerHTML = `
     ${backBtn("לוח ניהול","#/teacher?tab=c")}
     <div class="row pgh"><h1 class="grow" id="ttl">${esc(c.name)}</h1><button class="light sm" id="ren">פרטי הכיתה</button></div>
@@ -3329,10 +3329,10 @@ async function teacherClass(id){
       </div></div>
     </div>
     <div class="card contest" id="ctc"><div class="hd"><h2>${TROPHY} מצטיין החודש</h2><label class="chk" style="margin:0;font-size:14px"><input type="checkbox" id="cton" ${c.contest?"checked":""}><span>פעילה בכיתה</span></label></div><div class="bd" id="ctb"></div></div>
-    <div class="card"><div class="hd"><h2>משימות הכיתה</h2><span class="muted small">${D.asgFor(id).length}</span><button class="primary sm" id="cnew">משימה חדשה</button></div>
+    <div class="card"><div class="hd"><h2>מטלות הכיתה</h2><span class="muted small">${D.asgFor(id).length}</span><button class="primary sm" id="cnew">מטלה חדשה</button></div>
       <div class="rows">${D.asgFor(id).length ? D.asgFor(id).sort((x,y)=>new Date(y.due_at||y.created_at)-new Date(x.due_at||x.created_at)).map(a=>{ const n = students.filter(st=>D.last[st.id+"|"+a.id]).length, p = students.length ? pct(n, students.length) : 0;
         const st = aChip(a);
-        return `<div class="r" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}<div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div><div class="sub">${n} מתוך ${students.length} הגישו</div>${aState(a)==="active"&&students.length?`<div class="meter" style="margin-top:6px;max-width:220px"><i style="width:${p}%"></i></div>`:""}</div><div class="end">${st}${IC.chev}</div></div>`; }).join("") : `<div class="empty"><b>עוד אין משימות לכיתה הזאת</b>צרו משימה והיא תשויך לכיתה אוטומטית.</div>`}</div></div>
+        return `<div class="r" data-href="#/teacher/a/${a.id}">${dateTile(a.due_at)}<div class="grow"><div class="t">${esc(a.title)} ${a.mode==="exam"?`<span class="chip ink">מבחן</span>`:a.mode==="practice"?`<span class="chip acc">תרגול</span>`:""}</div><div class="sub">${n} מתוך ${students.length} הגישו</div>${aState(a)==="active"&&students.length?`<div class="meter" style="margin-top:6px;max-width:220px"><i style="width:${p}%"></i></div>`:""}</div><div class="end">${st}${IC.chev}</div></div>`; }).join("") : `<div class="empty"><b>עוד אין מטלות לכיתה הזאת</b>צרו מטלה והיא תשויך לכיתה אוטומטית.</div>`}</div></div>
     <div class="card"><div class="hd"><h2>גיליון ציונים</h2><span class="muted small">${students.length} תלמידים</span>${students.length&&asg.length?`<button class="light sm" id="csv">אקסל</button>`:""}</div>
       ${students.length ? `<div class="tw"><table>
         <thead><tr><th>תלמיד</th><th class="c">ממוצע</th>${asg.map((a,i)=>`<th class="c" title="${esc(a.title)}">${i+1}${+a.weight!==1?`<span class="muted"> ×${a.weight}</span>`:""}</th>`).join("")}</tr></thead>
@@ -3340,7 +3340,7 @@ async function teacherClass(id){
           <td class="c">${av==null?'<span class="muted">–</span>':gbadge(av)}</td>
           ${asg.map(a=>{ const s=D.last[st.id+"|"+a.id]; return `<td class="c num">${s?`<b style="color:${band(D.eff(s))==="lo"?"var(--bad)":band(D.eff(s))==="hi"?"var(--ok)":"inherit"}">${D.eff(s)}</b>`:(D.isMissed(st,a)?'<span class="no" title="לא הוגש, נחשב 0">✗</span>':'<span class="muted">–</span>')}</td>`; }).join("")}</tr>`; }).join("")}</tbody>
       </table></div>
-      ${asg.length?`<div class="bd" style="padding-top:12px"><p class="muted tiny" style="margin:0">${asg.map((a,i)=>`<b>${i+1}</b> ${esc(a.title)}`).join(" &nbsp;|&nbsp; ")}<br>הממוצע משוקלל לפי משקל המשימה. ✗ = לא הוגש בזמן. לחיצה על תלמיד פותחת את הכרטיס שלו.</p></div>`:""}` : `<div class="empty"><b>עוד אף תלמיד לא נרשם</b>שלחו לקבוצת הכיתה את קישור ההצטרפות, או הוסיפו רשימת שמות.</div>`}
+      ${asg.length?`<div class="bd" style="padding-top:12px"><p class="muted tiny" style="margin:0">${asg.map((a,i)=>`<b>${i+1}</b> ${esc(a.title)}`).join(" &nbsp;|&nbsp; ")}<br>הממוצע משוקלל לפי משקל המטלה. ✗ = לא הוגש בזמן. לחיצה על תלמיד פותחת את הכרטיס שלו.</p></div>`:""}` : `<div class="empty"><b>עוד אף תלמיד לא נרשם</b>שלחו לקבוצת הכיתה את קישור ההצטרפות, או הוסיפו רשימת שמות.</div>`}
     </div>
     <div class="row" style="margin-top:22px"><button class="btn-danger sm" id="cdel">מחיקת הכיתה</button></div>`;
   $("#cp").onclick = () => copy(joinLink, "קישור ההצטרפות הועתק");
@@ -3357,7 +3357,7 @@ async function teacherClass(id){
       ${rows.some(r => r.pts > 0) ? `<div class="tw"><table><thead><tr><th class="c">מקום</th><th>תלמיד</th><th class="c">נקודות</th>${CPARTS.map(([k, l], j) => `<th class="c hide-sm" title="${l}">${["הגשה","ציונים","ראשונים","רצף","שיפור","תרגול"][j]}</th>`).join("")}</tr></thead>
         <tbody>${rows.map(r => `<tr><td class="c"><b>${r.pts > 0 ? r.rnk : "–"}</b></td><td>${esc(r.name)}</td><td class="c num"><b>${r.pts}</b></td>${CPARTS.map(([k]) => `<td class="c num hide-sm">${r[k] || ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
         <p class="tiny muted" style="margin:8px 0 0">התלמידים לא רואים את הטבלה. כל אחד רואה רק את המקום שלו.</p>`
-        : `<p class="muted small" style="margin:0">עוד אין נקודות החודש. הן נצברות מהגשות של משימות.</p>`}`;
+        : `<p class="muted small" style="margin:0">עוד אין נקודות החודש. הן נצברות מהגשות של מטלות.</p>`}`;
     $$("[data-pm]", b).forEach(x => x.onclick = () => ctDraw(x.dataset.pm === "1"));
     if($("#ctann")) $("#ctann").onclick = () => { const t = $("#annt"); t.value = `🏆 ${top.length > 1 ? "מצטייני" : "מצטיין/ת"} ${prev ? "החודש שעבר" : "החודש"} (${monthName(m)}): ${top.map(r => r.name).join(" ו")}! כל הכבוד על ההשקעה.`; t.scrollIntoView({ behavior:"smooth", block:"center" }); t.focus(); toast("ההודעה מוכנה. אפשר לערוך ולפרסם"); };
   };
@@ -3423,9 +3423,9 @@ async function teacherStudent(id){
       <div class="card" style="margin:0"><div class="hd"><h2>נושאים</h2></div><div class="bd">${topics.length?`<div class="bars">${topics.map(t=>`<div class="b"><span class="name">${esc(t.t)}</span><div class="meter ${band(t.p)}"><i style="width:${t.p}%"></i></div><span class="v">${t.p}%</span></div>`).join("")}</div>`:`<p class="muted" style="margin:0">אין עדיין נתונים לפי נושא. תייגו שאלות בנושא בעורך.</p>`}</div></div>
       <div class="card" style="margin:0"><div class="hd"><h2>הערות פרטיות</h2><span class="muted tiny">רק אתה רואה</span></div><div class="bd"><textarea id="tn" placeholder="למשל: מתקשה בשברים, דיברתי עם ההורים ב-10.11">${esc(st.teacher_note||"")}</textarea><button class="primary sm" id="tns" style="margin-top:8px">שמירה</button></div></div>
     </div>
-    <div class="card"><div class="hd"><h2>משימות</h2>${asg.length?`<button class="light sm" id="scsv">גיליון תלמיד</button>`:""}</div><div class="rows">
+    <div class="card"><div class="hd"><h2>מטלות</h2>${asg.length?`<button class="light sm" id="scsv">גיליון תלמיד</button>`:""}</div><div class="rows">
       ${asg.map(a=>{ const s = D.last[st.id+"|"+a.id]; const late = D.isMissed(st, a);
-        return `<div class="r ${s?"":"off"}" data-a="${a.id}" data-sub="${s?.id||""}">${dateTile(a.due_at, late)}<div class="grow"><div class="t">${esc(a.title)}</div><div class="sub">${s?`הוגש ${fmtDate(s.created_at)}${s.manual_score!=null?", ציון תוקן ידנית":""}`:late?"לא הוגש, נחשב 0 בממוצע":a.due_at&&isPast(a.due_at)?"לא הוגש":"עוד לא הוגש"}</div>${a.mode==="practice"?"":`<div class="rowact"><button type="button" class="ghost sm adj" data-adj="${a.id}" aria-label="ביצוע מחדש והתאמות: ${esc(a.title)}">ביצוע מחדש</button>${hasOv(OV[a.id])?`<span class="chip">יש התאמות</span>`:""}</div>`}</div><div class="end">${s?gbadge(D.eff(s)):""}${s?IC.chev:""}</div></div>`; }).join("") || `<div class="empty"><b>אין משימות לכיתה</b></div>`}
+        return `<div class="r ${s?"":"off"}" data-a="${a.id}" data-sub="${s?.id||""}">${dateTile(a.due_at, late)}<div class="grow"><div class="t">${esc(a.title)}</div><div class="sub">${s?`הוגש ${fmtDate(s.created_at)}${s.manual_score!=null?", ציון תוקן ידנית":""}`:late?"לא הוגש, נחשב 0 בממוצע":a.due_at&&isPast(a.due_at)?"לא הוגש":"עוד לא הוגש"}</div>${a.mode==="practice"?"":`<div class="rowact"><button type="button" class="ghost sm adj" data-adj="${a.id}" aria-label="ביצוע מחדש והתאמות: ${esc(a.title)}">ביצוע מחדש</button>${hasOv(OV[a.id])?`<span class="chip">יש התאמות</span>`:""}</div>`}</div><div class="end">${s?gbadge(D.eff(s)):""}${s?IC.chev:""}</div></div>`; }).join("") || `<div class="empty"><b>אין מטלות לכיתה</b></div>`}
     </div></div>
     <div class="card"><div class="hd"><h2>ניהול חשבון</h2></div><div class="bd">
       ${D.reports.some(r=>r.student_id===id)?`<p class="info" style="margin:0 0 12px">התלמיד דיווח שמישהו אחר נכנס בשמו. בדקו את המייל למטה, ואם הוא לא שלו, לחצו "איפוס החשבון".</p>`:""}
@@ -3435,8 +3435,8 @@ async function teacherStudent(id){
       <button class="light sm" id="pw">איפוס החשבון</button><button class="btn-danger sm" id="rm">הסרת התלמיד</button></div></div></div>`;
   const sc = $("#scsv"); if(sc) sc.onclick = () => downloadCsv(st.display_name, [
     ["תלמיד", st.display_name], ["כיתה", c?.name||""], ["ממוצע משוקלל", avg ?? ""], [],
-    ["משימה","סוג","משקל","תאריך הגשה אחרון","הוגש","ציון"],
-    ...asg.map(a => { const s = D.last[st.id+"|"+a.id]; return [a.title, ({homework:"שיעורי בית",exam:"מבחן",practice:"תרגול"})[a.mode]||"", a.weight ?? 1, a.due_at ? new Date(a.due_at).toLocaleDateString("he-IL") : "", s ? new Date(s.created_at).toLocaleString("he-IL") : "לא הוגש", s ? D.eff(s) : ""]; }),
+    ["מטלה","סוג","משקל","תאריך הגשה אחרון","הוגש","ציון"],
+    ...asg.map(a => { const s = D.last[st.id+"|"+a.id]; return [a.title, ({homework:"מטלה",exam:"מבחן",practice:"תרגול"})[a.mode]||"", a.weight ?? 1, a.due_at ? new Date(a.due_at).toLocaleDateString("he-IL") : "", s ? new Date(s.created_at).toLocaleString("he-IL") : "לא הוגש", s ? D.eff(s) : ""]; }),
     [], ["נושא","הצלחה","מספר שאלות"], ...topics.map(t => [t.t, t.p+"%", t.n])]);
   $("#tns").onclick = async () => { const { error } = await sb.from("hw_students").update({ teacher_note: $("#tn").value.trim() || null }).eq("id", id); toast(error ? error.message : "ההערה נשמרה"); };
   $("#stren").onclick = async () => {
@@ -3447,7 +3447,7 @@ async function teacherStudent(id){
     if(D.students.some(x => x.id!==id && x.class_id===st.class_id && key(x.display_name)===key(nm))) return toast("כבר יש בכיתה תלמיד בשם הזה");
     const { error } = await sb.from("hw_students").update({ display_name:nm }).eq("id", id); if(error) return toast(errMsg(error));
     st.display_name = nm; toast("השם עודכן"); teacherStudent(id); };
-  $("#mvb").onclick = async () => { const to = $("#mv").value; if(to===st.class_id) return; if(!(await ask(`<h2>להעביר את ${esc(st.display_name)}?</h2><p class="muted">ההגשות הקודמות נשמרות. התלמיד יראה מעכשיו את המשימות של הכיתה החדשה.</p>`, "העברה"))) return; const { error } = await sb.from("hw_students").update({ class_id:to }).eq("id", id); if(error) return toast(error.message); toast("התלמיד הועבר"); teacherStudent(id); };
+  $("#mvb").onclick = async () => { const to = $("#mv").value; if(to===st.class_id) return; if(!(await ask(`<h2>להעביר את ${esc(st.display_name)}?</h2><p class="muted">ההגשות הקודמות נשמרות. התלמיד יראה מעכשיו את המטלות של הכיתה החדשה.</p>`, "העברה"))) return; const { error } = await sb.from("hw_students").update({ class_id:to }).eq("id", id); if(error) return toast(error.message); toast("התלמיד הועבר"); teacherStudent(id); };
   $("#pw").onclick = async () => { if(!(await ask(`<h2>לאפס את הקוד של ${esc(st.display_name)}?</h2><p class="muted">הקוד הסודי והמייל יימחקו. בכניסה הבאה התלמיד יירשם מחדש עם המייל שלו. ההגשות והציונים נשמרים.</p>`, "איפוס"))) return; const { error } = await sb.rpc("hw_teacher_reset_pin",{ p_student:id }); if(error) return toast(error.message); toast("החשבון אופס"); teacherStudent(id); };
   $("#rm").onclick = async () => { if(!(await ask(`<h2>להסיר את ${esc(st.display_name)}?</h2><p class="muted">החשבון וכל ההגשות שלו יימחקו.</p>`, "הסרה", "ביטול", true))) return; const { error } = await sb.from("hw_students").delete().eq("id", id); if(error) return toast(error.message); go("#/teacher/c/"+st.class_id); };
   $$(".r[data-sub]").forEach(el => { if(el.dataset.sub) el.onclick = e => { if(e.target.closest(".adj")) return; openSubmission(el.dataset.sub, () => teacherStudent(id)); }; });
@@ -3459,14 +3459,14 @@ function openAdjust(a, st, o, after){
   const toLocal = d => { const x = new Date(d); return new Date(x.getTime() - x.getTimezoneOffset()*60000).toISOString().slice(0,16); };
   const subs = o.subs || 0, base = a.max_attempts, tl = a.time_limit_min;
   const closed = !a.is_open || (a.due_at && isPast(a.due_at));
-  const d = sheet(`<h2>${esc(st.display_name)}</h2><p class="muted" style="margin:2px 0 12px">${esc(a.title)}${a.due_at?` · מועד הכיתה ${fmtDate(a.due_at)}`:""}${!a.is_open?" · המשימה סגורה":""}</p>
+  const d = sheet(`<h2>${esc(st.display_name)}</h2><p class="muted" style="margin:2px 0 12px">${esc(a.title)}${a.due_at?` · מועד הכיתה ${fmtDate(a.due_at)}`:""}${!a.is_open?" · המטלה סגורה":""}</p>
     <p class="small" style="margin:0 0 12px">${subs?`הגיש ${subs} ${subs===1?"פעם":"פעמים"}.`:"עוד לא הגיש."}${base!=null?` לכיתה ${base===1?"ניסיון אחד":`${base} ניסיונות`}.`:""}</p>
     <button class="light wide" id="ojq" type="button">אפשר ביצוע מחדש</button>
     ${base!=null?`<label class="f" for="ojx">ניסיונות נוספים לתלמיד</label>
-      <div class="row" style="flex-wrap:nowrap;gap:8px"><button class="light sm" type="button" id="ojm" aria-label="פחות">−</button><input id="ojx" type="number" min="0" max="20" inputmode="numeric" value="${o.extra||0}" style="width:80px;text-align:center;font-size:16px"><button class="light sm" type="button" id="ojp" aria-label="יותר">+</button><span class="muted small" id="ojt"></span></div>`:`<p class="muted small">אין הגבלת ניסיונות במשימה הזו.</p>`}
+      <div class="row" style="flex-wrap:nowrap;gap:8px"><button class="light sm" type="button" id="ojm" aria-label="פחות">−</button><input id="ojx" type="number" min="0" max="20" inputmode="numeric" value="${o.extra||0}" style="width:80px;text-align:center;font-size:16px"><button class="light sm" type="button" id="ojp" aria-label="יותר">+</button><span class="muted small" id="ojt"></span></div>`:`<p class="muted small">אין הגבלת ניסיונות במטלה הזו.</p>`}
     <label class="chk" style="margin:16px 0 6px"><input type="checkbox" id="oje" ${o.until?"checked":""}> מועד הגשה אישי</label>
     <input type="datetime-local" id="ojd" style="font-size:16px" value="${toLocal(o.until || new Date(Math.max(Date.now(), new Date(a.due_at||Date.now()).getTime()) + 3*864e5))}" ${o.until?"":"disabled"}>
-    <p class="muted tiny" style="margin:6px 0 0">עד המועד הזה התלמיד יכול להגיש${!a.is_open?", גם אם המשימה סגורה לשאר הכיתה":", גם אם מועד הכיתה עבר"}.</p>
+    <p class="muted tiny" style="margin:6px 0 0">עד המועד הזה התלמיד יכול להגיש${!a.is_open?", גם אם המטלה סגורה לשאר הכיתה":", גם אם מועד הכיתה עבר"}.</p>
     ${tl?`<label class="f" for="ojtl">זמן למבחן (דקות)</label>
       <div class="row" style="flex-wrap:wrap;gap:8px"><input id="ojtl" type="number" min="1" max="600" inputmode="numeric" placeholder="${tl}" value="${o.minutes||""}" style="width:100px;font-size:16px"><button class="ghost sm" type="button" data-pc="1.25">+25%</button><button class="ghost sm" type="button" data-pc="1.5">+50%</button><span class="muted small">ריק = ${tl} דקות כמו כולם</span></div>`:""}
     <p class="err" id="oje2" role="alert"></p>
@@ -3529,11 +3529,11 @@ async function teacherAssignment(idq){
     sb.from("hw_assignment_classes").select("class_id").eq("assignment_id",id)
   ]);
   if(seq!==navSeq) return;
-  if(error || !a){ app().innerHTML = `${backBtn("לוח ניהול","#/teacher?tab=a")}<div class="card"><div class="empty"><b>המשימה לא נמצאה</b></div></div>`; return; }
+  if(error || !a){ app().innerHTML = `${backBtn("לוח ניהול","#/teacher?tab=a")}<div class="card"><div class="empty"><b>המטלה לא נמצאה</b></div></div>`; return; }
   A = a; Q = qq || []; removed = []; dirty = false; CL = cl || []; ACL = (acl||[]).map(x=>x.class_id);
   if(aState(A) === "draft") return assignWizard(({ questions:2, preview:4, settings: ACL.length ? 3 : 0 })[new URLSearchParams(qs||"").get("tab")] ?? null);
   app().innerHTML = `
-    ${backBtn("כל המשימות","#/teacher?tab=a")}
+    ${backBtn("כל המטלות","#/teacher?tab=a")}
     <h1 id="ttl">${esc(a.title)}</h1>
     <div class="row" id="hdrrow" style="margin-top:8px"></div>
     <div id="nocls"></div>
@@ -3549,7 +3549,7 @@ async function teacherAssignment(idq){
   $$(".tabs button").forEach(b => b.onclick = () => show(b.dataset.t));
   show(tab);
 }
-function assignShareMsg(){ return `משימה חדשה ב-AlfaMath: "${A.title}"${A.due_at?` – להגשה ${relDue(A.due_at)}`:""}.\n${siteBase()}`; }
+function assignShareMsg(){ return `מטלה חדשה ב-AlfaMath: "${A.title}"${A.due_at?` – להגשה ${relDue(A.due_at)}`:""}.\n${siteBase()}`; }
 function drawAssignHeader(){
   const names = CL.filter(c=>ACL.includes(c.id)).map(c=>c.name);
   const sched = A.is_open && A.opens_at && !isPast(A.opens_at);
@@ -3560,22 +3560,22 @@ function drawAssignHeader(){
     ${A.due_at&&!isPast(A.due_at)?`<span class="chip">${relDue(A.due_at)}</span>`:""}
     <div class="hact noprint">
       ${A.is_open?`<a class="btn wa sm" href="${waShare(assignShareMsg())}" target="_blank" rel="noopener">${IC.wa}הודעה לכיתה</a>`:""}
-      <button class="${A.is_open?"light":"primary"} sm" id="tog">${A.is_open?"סגירת המשימה":"פרסום"}</button>
+      <button class="${A.is_open?"light":"primary"} sm" id="tog">${A.is_open?"סגירת המטלה":"פרסום"}</button>
       <button class="light sm hmore" id="hmore" aria-label="עוד פעולות" aria-haspopup="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     </div>`;
   $("#hmore").onclick = () => { const d = sheet(`<h2>עוד פעולות</h2><div class="rows" style="border:1px solid var(--line);margin-top:8px">
       <button type="button" class="r mrow" id="m_pr"><div class="grow"><div class="t">הדפסה כדף עבודה</div><div class="sub">עם או בלי תשובות</div></div>${IC.chev}</button>
-      <button type="button" class="r mrow" id="m_dup"><div class="grow"><div class="t">שכפול המשימה</div><div class="sub">עותק טיוטה עם אותן שאלות</div></div>${IC.chev}</button>
-      <button type="button" class="r mrow" id="m_del"><div class="grow"><div class="t" style="color:var(--bad)">מחיקת המשימה</div><div class="sub">כולל כל ההגשות</div></div></button></div>
+      <button type="button" class="r mrow" id="m_dup"><div class="grow"><div class="t">שכפול המטלה</div><div class="sub">עותק טיוטה עם אותן שאלות</div></div>${IC.chev}</button>
+      <button type="button" class="r mrow" id="m_del"><div class="grow"><div class="t" style="color:var(--bad)">מחיקת המטלה</div><div class="sub">כולל כל ההגשות</div></div></button></div>
       <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="light" id="m_x">סגירה</button></div>`);
     $("#m_x", d).onclick = () => d.close();
     $("#m_pr", d).onclick = () => { d.close(); go('#/teacher/print/' + A.id); };
     $("#m_dup", d).onclick = () => { d.close(); dupAssignment(); };
     $("#m_del", d).onclick = () => { d.close(); deleteAssignment(); }; };
-  $("#nocls").innerHTML = names.length ? "" : `<div class="note">המשימה לא משויכת לאף כיתה. בחרו כיתה בלשונית "הגדרות".</div>`;
+  $("#nocls").innerHTML = names.length ? "" : `<div class="note">המטלה לא משויכת לאף כיתה. בחרו כיתה בלשונית "הגדרות".</div>`;
   $("#tog").onclick = async () => {
     const to = !A.is_open;
-    if(to && !Q.length) return toast("אי אפשר לפרסם משימה בלי שאלות");
+    if(to && !Q.length) return toast("אי אפשר לפרסם מטלה בלי שאלות");
     if(to && !ACL.length) return toast("קודם בחרו כיתה בלשונית הגדרות");
     if(to && dirty) return toast("קודם שמרו את השינויים בשאלות");
     const upd = { is_open:to };
@@ -3587,7 +3587,7 @@ function drawAssignHeader(){
     const { error } = await sb.from("hw_assignments").update(upd).eq("id",A.id);
     if(!error && "due_at" in upd){ A.due_at = upd.due_at; const sd = $("#s_due"); if(sd) sd.value = upd.due_at ? toLoc(upd.due_at) : ""; }
     if(error) return toast(error.message);
-    A.is_open = to; drawAssignHeader(); toast(to ? (A.opens_at && !isPast(A.opens_at) ? "מתוזמן. ייפתח לבד במועד" : "פורסם. התלמידים רואים את המשימה") : "המשימה נסגרה");
+    A.is_open = to; drawAssignHeader(); toast(to ? (A.opens_at && !isPast(A.opens_at) ? "מתוזמן. ייפתח לבד במועד" : "פורסם. התלמידים רואים את המטלה") : "המטלה נסגרה");
   };
 }
 const toLoc = d => { const x = new Date(d); return new Date(x.getTime() - x.getTimezoneOffset()*60000).toISOString().slice(0,16); };
@@ -3595,7 +3595,7 @@ function askDue(){ return new Promise(res => {
   const at = n => { const d = new Date(); d.setDate(d.getDate()+n); d.setHours(22,0,0,0); return d; };
   const typed = $("#s_due")?.value ? new Date($("#s_due").value) : null, cur = A.due_at ? new Date(A.due_at) : null;
   const pre = [typed, cur].find(x => x && !isNaN(x) && !isPast(x)) || at(7), past = cur && isPast(cur);
-  const d = sheet(`<h2>מתי המשימה נגמרת?</h2>
+  const d = sheet(`<h2>מתי המטלה נגמרת?</h2>
     <p class="muted" style="margin:2px 0 14px">${past?"<b>המועד שנקבע כבר עבר.</b> ":""}במועד הזה ההגשה נסגרת, מי שלא הגיש נחשב 0 בממוצע, והסיכום מחכה לכם בסקירה.</p>
     <div class="row" style="flex-wrap:wrap;gap:8px" id="dq">${[[1,"מחר"],[3,"בעוד 3 ימים"],[7,"בעוד שבוע"],[14,"בעוד שבועיים"]].map(([n,l])=>`<button type="button" class="light sm" data-n="${n}">${l}</button>`).join("")}</div>
     <label class="f" for="dq_v">תאריך ושעה</label><input id="dq_v" type="datetime-local" style="font-size:16px" value="${toLoc(pre)}">
@@ -3632,7 +3632,7 @@ async function tabResults(){
   const rows = (students||[]).map(st => ({ name:st.display_name, cls:cname[st.class_id], key:st.id, sid:st.id, subs: by[st.id]||[] }));
   Object.keys(by).forEach(k => { if(!rows.find(r=>r.key===k)) rows.push({ name:by[k][0].student_name, cls:"", key:k, subs:by[k] }); });
   const done = rows.filter(r=>r.subs.length), missing = rows.filter(r=>!r.subs.length);
-  if(!rows.length){ el.innerHTML = `<div class="card"><div class="empty"><b>${ACL.length?"עוד אין תלמידים בכיתה":"המשימה לא משויכת לכיתה"}</b>${ACL.length?"כשתלמידים יגישו, התוצאות יופיעו כאן.":"בחרו כיתה בלשונית הגדרות."}</div></div>`; return; }
+  if(!rows.length){ el.innerHTML = `<div class="card"><div class="empty"><b>${ACL.length?"עוד אין תלמידים בכיתה":"המטלה לא משויכת לכיתה"}</b>${ACL.length?"כשתלמידים יגישו, התוצאות יופיעו כאן.":"בחרו כיתה בלשונית הגדרות."}</div></div>`; return; }
   const eff = s => pct(s.manual_score ?? s.score, s.max_score);
   /* the attempt that counts: the best one (on a tie, the later one) */
   const lastOf = r => r.subs.reduce((b, x) => !b || eff(x) >= eff(b) ? x : b, null);
@@ -3649,7 +3649,7 @@ async function tabResults(){
   const sorted = [...rows].sort((x,y) => sortBy==="score" ? sc(y)-sc(x) : sortBy==="low" ? (sc(x)<0?999:sc(x))-(sc(y)<0?999:sc(y)) : x.name.localeCompare(y.name,"he"));
   el.innerHTML = `
     <div class="card"><div class="bd">
-      <div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:12px"><h2 style="margin:0">${ended?"סיכום המשימה":"מצב ההגשות"}</h2><span class="muted small">${ended ? (A.due_at && isPast(A.due_at) ? `ההגשה נסגרה ${fmtDate(A.due_at)}` : "המשימה סגורה") : A.due_at ? `להגשה ${relDue(A.due_at)}` : "בלי תאריך הגשה"}</span></div>
+      <div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:12px"><h2 style="margin:0">${ended?"סיכום המטלה":"מצב ההגשות"}</h2><span class="muted small">${ended ? (A.due_at && isPast(A.due_at) ? `ההגשה נסגרה ${fmtDate(A.due_at)}` : "המטלה סגורה") : A.due_at ? `להגשה ${relDue(A.due_at)}` : "בלי תאריך הגשה"}</span></div>
       <div class="stats"><div><div class="v">${done.length}<span class="muted" style="font-size:16px;font-weight:500"> / ${rows.length}</span></div><div class="k">הגישו</div></div><div><div class="v">${avg ?? "–"}</div><div class="k">ממוצע</div></div><div><div class="v ${missing.length?"no":""}">${missing.length}</div><div class="k">${ended?"לא הגישו":"עוד לא הגישו"}</div></div></div>
       ${rows.length?`<div class="segbar" style="margin-top:16px">${rows.map(r=>`<i class="${r.subs.length?"f":""}"></i>`).join("")}</div>`:""}
       ${done.length ? `<ul class="sumlist">
@@ -3661,7 +3661,7 @@ async function tabResults(){
     ${missing.length ? `<div class="card"><div class="hd" style="flex-wrap:wrap;gap:10px"><h2 style="white-space:nowrap">${ended?"לא הגישו":"עוד לא הגישו"} (${missing.length})</h2>
         <div class="row" style="gap:8px"><button class="light sm" id="cpmiss">העתקת השמות</button>${A.is_open ? `<a class="btn wa sm" href="${waShare(`תזכורת: "${A.title}"${A.due_at?` להגשה ${relDue(A.due_at)}`:""}.\n${siteBase()}`)}" target="_blank" rel="noopener">${IC.wa}תזכורת לכיתה</a>` : ""}</div></div>
       ${missing.map(r=>`<div class="miss-row"><div class="grow"><b>${esc(r.name)}</b>${multi&&r.cls?` <span class="muted tiny">${esc(r.cls)}</span>`:""}</div>${adjCell(r)}</div>`).join("")}
-      ${ended && A.due_at ? `<div class="bd" style="padding-top:8px"><p class="muted tiny" style="margin:0">"הארכה" נותנת לתלמיד אחד להגיש גם אחרי המועד, בלי לפתוח את המשימה לכל הכיתה.</p></div>` : ""}
+      ${ended && A.due_at ? `<div class="bd" style="padding-top:8px"><p class="muted tiny" style="margin:0">"הארכה" נותנת לתלמיד אחד להגיש גם אחרי המועד, בלי לפתוח את המטלה לכל הכיתה.</p></div>` : ""}
     </div>` : ""}
     ${done.length && Q.length ? `<div class="card"><div class="hd"><h2>ניתוח שאלות</h2><span class="muted small">הטעויות הנפוצות</span></div>
       ${qstat.map((s,i)=>`<div style="padding:14px 20px;border-top:1px solid var(--line)"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><span class="qn" style="width:26px;height:26px;font-size:13px">${i+1}</span><div class="grow small prompt" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(s.q.prompt)}</div><b class="num ${s.p<50?"no":""}" style="width:46px;text-align:end">${s.t?s.p+"%":"–"}</b></div>
@@ -3690,7 +3690,7 @@ async function tabResults(){
     hardest ? `השאלה שהכי הכשילה: שאלה ${hardest.i+1} (${hardest.p}% ענו נכון).` : "", low.length ? `צריכים תשומת לב: ${low.map(r=>r.name).join(", ")}.` : "",
     missing.length ? `לא הגישו: ${missing.map(r=>r.name).join(", ")}.` : "כולם הגישו."].filter(Boolean).join("\n"), "הסיכום הועתק");
   $$("[data-att]", el).forEach(b => b.onclick = async e => { e.stopPropagation();
-    if(!(await ask(`<h2>ניסיון נוסף ל${esc(b.dataset.name)}?</h2><p class="muted">התלמיד יוכל להגיש את המשימה פעם נוספת. ${A.reroll?"השאלות יגיעו עם מספרים חדשים.":""}</p>`, "הוספת ניסיון", "ביטול"))) return;
+    if(!(await ask(`<h2>ניסיון נוסף ל${esc(b.dataset.name)}?</h2><p class="muted">התלמיד יוכל להגיש את המטלה פעם נוספת. ${A.reroll?"השאלות יגיעו עם מספרים חדשים.":""}</p>`, "הוספת ניסיון", "ביטול"))) return;
     const { error } = await sb.rpc("hw_teacher_extra_attempt", { p_assignment:A.id, p_student:b.dataset.att, p_add:1 }); if(error) return toast(errMsg(error));
     toast(`נוסף ניסיון ל${b.dataset.name}`); tabResults(); });
   $$("[data-adj]", el).forEach(b => b.onclick = async e => { e.stopPropagation();
@@ -3709,7 +3709,7 @@ async function tabResults(){
   $$("[data-del]", el).forEach(b => b.onclick = async e => {
     e.stopPropagation();
     const r = rows.find(x=>x.key===b.dataset.del);
-    if(!(await ask(`<h2>לאפס את ההגשה של ${esc(r.name)}?</h2><p class="muted">התשובות והציון במשימה הזו יימחקו, והתלמיד יוכל להגיש מחדש.</p>`, "איפוס", "ביטול", true))) return;
+    if(!(await ask(`<h2>לאפס את ההגשה של ${esc(r.name)}?</h2><p class="muted">התשובות והציון במטלה הזו יימחקו, והתלמיד יוכל להגיש מחדש.</p>`, "איפוס", "ביטול", true))) return;
     const { error } = await sb.from("hw_submissions").delete().in("id", r.subs.map(s=>s.id));
     if(error) return toast(error.message); toast("ההגשה אופסה"); tabResults();
   });
@@ -3732,7 +3732,7 @@ function aiPrompt(o){
     : `כתוב בדיוק ${o.count} שאלות ב${o.subject} בנושא "${o.topic||"___"}" ${o.college ? "לקבוצת" : "לכיתה"} ${o.grade||"___"}, ברמת קושי ${o.level}. במערך questions חייבות להיות ${o.count} שאלות – ספור לפני שאתה מחזיר.`;
   return `אתה עוזר למורה ליצור שאלות לאתר AlfaMath. האתר בודק רק תשובה סופית, בלי דרך פתרון.
 
-המשימה: ${task}
+המטלה: ${task}
 ${o.notes ? "דגשים מהמורה: " + o.notes + "\n" : ""}סוגי שאלות: ${mix || "לכל שאלה הסוג שמתאים לה: מספרית כשהתשובה מספר, אמריקאית לשאלות הבנה, ותשובה במילה רק כשהתשובה היא מושג"}.
 ${o.figures ? "הוסף שרטוט לכל שאלה שצריך בה שרטוט (גיאומטריה, גרפים, מעגלים חשמליים, כוחות)." : "בלי שרטוטים."}
 ${o.params ? "בשאלות מספריות שאפשר, תן לכל תלמיד מספרים אחרים: כתוב משתנים בסוגריים מסולסלים בתוך השאלה, הגדר להם טווח ב-params, וכתוב את התשובה כנוסחה ב-formula." : ""}
@@ -3760,7 +3760,7 @@ ${o.source==="sheet" || o.source==="own" ? "" : `אם הנושא לא נלמד �
 \`\`\`
 
 כללי הפורמט:${o.source==="own" ? `
-- assignment: פרטי המשימה. title שם קצר. instructions הוראות לתלמידים (או ""). mode: "homework" לשיעורי בית, "exam" למבחן, "practice" לתרגול חופשי. max_attempts מספר ניסיונות (null בלי הגבלה), time_limit_min דקות למבחן (null בלי הגבלת זמן), shuffle ערבוב סדר השאלות, class שם הכיתה כפי שכתבתי אותו (או ""). מה שציינתי בבקשה – השתמש בו. מה שלא ציינתי – בחר ערך סביר לסוג המשימה.` : ""}
+- assignment: פרטי המטלה. title שם קצר. instructions הוראות לתלמידים (או ""). mode: "homework" למטלה רגילה (שיעורי בית), "exam" למבחן, "practice" לתרגול חופשי. max_attempts מספר ניסיונות (null בלי הגבלה), time_limit_min דקות למבחן (null בלי הגבלת זמן), shuffle ערבוב סדר השאלות, class שם הכיתה כפי שכתבתי אותו (או ""). מה שציינתי בבקשה – השתמש בו. מה שלא ציינתי – בחר ערך סביר לסוג המטלה.` : ""}
 - kind: "number" לתשובה מספרית, "choice" לאמריקאית (תשובה אחת), "multi" לסימון כמה תשובות נכונות, "truefalse" לנכון / לא נכון, "text" למילה או מושג.
 - number: ב-value מספר בלבד (לא ביטוי, לא שבר כתוב, לא יחידות), יחידות ב-unit. מספר לא שלם עד 3 ספרות אחרי הנקודה. אפשר "tol_pct" לטווח מותר באחוזים (ברירת מחדל: מספר שלם מדויק, לא שלם 1%).
 - params (לא חובה): לכל משתנה [מינימום, מקסימום, קפיצה]. formula משתמשת בשמות המשתנים, ב-+ - * / ^ ובפונקציות sqrt, sin, cos, tan, radians, abs, round, pi. בחר טווחים שלא יוצאת בהם תשובה שלילית, אפס או לא הגיונית.
@@ -3845,13 +3845,13 @@ function parseAIQuestions(raw){
 /* task details that came with the questions (title, instructions, type, attempts, time, class) */
 function readMeta(d){
   if(!d || typeof d !== "object" || Array.isArray(d)) return {};
-  const box = [d.assignment, d.settings, d.task, d.meta, d.worksheet, d.quiz, d.משימה].find(x => x && typeof x === "object" && !Array.isArray(x)) || {};
+  const box = [d.assignment, d.settings, d.task, d.meta, d.worksheet, d.quiz, d.מטלה].find(x => x && typeof x === "object" && !Array.isArray(x)) || {};
   const pick = (...ks) => { for(const o of [box, d]) for(const k of ks) if(o[k] != null && o[k] !== "") return o[k]; };
   const m = {}, str = v => typeof v === "string" ? v.trim() : "";
   m.title = str(pick("title","name","assignment_title","worksheet_title","כותרת","שם")).slice(0, 120);
   const ins = pick("instructions","description","הוראות","תיאור"); if(typeof ins === "string") m.description = ins.trim().slice(0, 1000);
   const md = str(pick("mode","assignment_type","task_type","type","סוג")).toLowerCase();
-  const MD = { homework:"homework", hw:"homework", assignment:"homework", "שיעורי בית":"homework", "ש\"ב":"homework", exam:"exam", test:"exam", quiz:"exam", מבחן:"exam", בוחן:"exam", practice:"practice", תרגול:"practice", "תרגול חופשי":"practice" };
+  const MD = { homework:"homework", hw:"homework", assignment:"homework", "שיעורי בית":"homework", "מטלה":"homework", "ש\"ב":"homework", exam:"exam", test:"exam", quiz:"exam", מבחן:"exam", בוחן:"exam", practice:"practice", תרגול:"practice", "תרגול חופשי":"practice" };
   if(MD[md]) m.mode = MD[md];
   const att = pick("max_attempts","attempts","ניסיונות");
   if(att != null){ if(/^(unlimited|ללא|∞|none)$/i.test(String(att).trim())) m.max_attempts = null; else if(Number.isInteger(+att) && +att >= 1 && +att <= 20) m.max_attempts = +att; }
@@ -3863,7 +3863,7 @@ function readMeta(d){
   const cl = str(pick("class","class_name","כיתה")); if(cl) m.class = cl.slice(0, 60);
   return m;
 }
-const MODEN = { homework:"שיעורי בית", exam:"מבחן", practice:"תרגול חופשי" };
+const MODEN = { homework:"מטלה", exam:"מבחן", practice:"תרגול חופשי" };
 const metaText = (m, cls) => [m.mode && MODEN[m.mode], m.max_attempts === null ? "ניסיונות ללא הגבלה" : m.max_attempts ? (m.max_attempts === 1 ? "ניסיון אחד" : `${m.max_attempts} ניסיונות`) : "", m.time_limit_min ? `${m.time_limit_min} דק׳` : "", m.shuffle ? "סדר מעורבב" : "", cls ? `כיתה ${cls}` : m.class ? `כיתה "${m.class}" לא נמצאה` : "", m.description ? "עם הוראות לתלמידים" : ""].filter(Boolean);
 /* where the questions are: a bare array, {questions:[…]}, {quiz:{items:[…]}}, or one question alone */
 const QWORDS = ["prompt","question","q","text","stem","שאלה","question_text","questionText"];
@@ -4066,7 +4066,7 @@ const withMeta = (guess, meta) => { const g = { ...guess }; if(meta){ if(meta.su
 async function shareDialog(qs, meta){
   if(!qs.length) return toast("אין שאלות שמורות לשתף");
   const d = $("#dlg"); d.className = "wide";
-  d.innerHTML = `<h2>שיתוף במאגר המשותף</h2><p class="muted small">סמנו אילו שאלות לשתף. מורים אחרים יוכלו להעתיק אותן למשימות שלהם. השאלות שלכם לא משתנות.</p>
+  d.innerHTML = `<h2>שיתוף במאגר המשותף</h2><p class="muted small">סמנו אילו שאלות לשתף. מורים אחרים יוכלו להעתיק אותן למטלות שלהם. השאלות שלכם לא משתנות.</p>
     <div style="max-height:34vh;overflow:auto;border:1px solid var(--line);padding:4px 10px">${qs.map((q,i)=>`<label class="chk" style="margin:8px 0"><input type="checkbox" data-sq="${q.id}" checked><span><b>${i+1}.</b> <span class="prompt" style="display:inline">${esc(String(q.prompt).slice(0,120))}</span></span></label>`).join("")}</div>
     <div style="margin-top:14px">${taxPicker("sh", withMeta(guessTax(qs[0].topic), meta))}</div>
     <p class="err" id="sherr"></p>
@@ -4120,7 +4120,7 @@ function openAIGenerator(onAdd, meta, back, host){
     <p class="err" id="g_err" role="alert"></p>
     <div id="g_prev"></div>
     <div id="g_shbox" style="margin-top:14px;border:1px dashed var(--line-2);padding:12px 14px"><label class="chk" style="margin:0"><input type="checkbox" id="g_share"><span><b>לשתף גם במאגר המשותף</b> כדי שמורים אחרים יוכלו להשתמש בשאלות</span></label><div id="g_shf" hidden style="margin-top:10px"></div></div>
-    <div class="row" id="g_addrow" style="justify-content:flex-end;margin-top:16px"><button class="ghost" id="g_x2">סגירה</button><button class="primary" id="g_add" disabled>הוספה למשימה</button></div></div></div></section></div>`);
+    <div class="row" id="g_addrow" style="justify-content:flex-end;margin-top:16px"><button class="ghost" id="g_x2">סגירה</button><button class="primary" id="g_add" disabled>הוספה למטלה</button></div></div></div></section></div>`);
   let d;
   if(host){ host.innerHTML = `<div class="aiflow card"><div class="bd">${html}</div></div>`; d = host.firstElementChild; d.open = true;
     d.close = () => { if(!d.open) return; d.open = false; host.innerHTML = ""; host._ctl = null; d.dispatchEvent(new Event("close")); }; math(d); setTimeout(() => d.scrollIntoView({ behavior:"smooth", block:"start" }), 60); }
@@ -4169,7 +4169,7 @@ function openAIGenerator(onAdd, meta, back, host){
     $d("#g_prev").querySelectorAll("input[data-i]").forEach(c => c.onchange = () => { parsed[+c.dataset.i].on = c.checked; upd(); });
     upd();
   };
-  const upd = () => { const n = parsed.filter(p=>p.q && p.on!==false).length; $d("#g_add").disabled = !n; $d("#g_add").textContent = n ? `הוספת ${n} שאלות` : "הוספה למשימה"; (host && window.WIZBAR?.()); };
+  const upd = () => { const n = parsed.filter(p=>p.q && p.on!==false).length; $d("#g_add").disabled = !n; $d("#g_add").textContent = n ? `הוספת ${n} שאלות` : "הוספה למטלה"; (host && window.WIZBAR?.()); };
   const gIn = $d("#g_in");
   const showBack = () => { if(!d.open || gIn.value.trim() || parsed.length) return; greach = 3; if(gcur !== 3) gto(3); const bx = $d("#g_back"); bx.hidden = false; bx.scrollIntoView({ behavior:"smooth", block:"center" }); };
   gIn.addEventListener("input", () => { $d("#g_back").hidden = true; (host && window.WIZBAR?.()); });
@@ -4233,7 +4233,7 @@ function jsonPanel(host, o = {}){
     $$("[data-rm]", host).forEach(b => b.onclick = () => { st.items.splice(+b.dataset.rm, 1); draw(); });
     $$("[data-fix]", host).forEach(b => b.onclick = () => { const x = st.items[+b.dataset.fix]; x.fix = !x.fix; draw(); });
     const n = good.length + fixes().length;
-    if(o.addable){ $j("#j_addrow").hidden = !n; $j("#j_add").textContent = n === 1 ? "הוספת השאלה למשימה" : `הוספת ${n} שאלות למשימה`; }
+    if(o.addable){ $j("#j_addrow").hidden = !n; $j("#j_add").textContent = n === 1 ? "הוספת השאלה למטלה" : `הוספת ${n} שאלות למטלה`; }
     o.onChange?.();
   };
   const read = () => { $j("#j_err").textContent = "";
@@ -4289,7 +4289,7 @@ function tabQuestions(mode){
     : mode === "ai" ? `<div class="qbar" id="qbar"><button class="light" id="imp">+ עוד שאלות עם AI</button></div>`
     : mode === "manual" ? `<div class="qbar" id="qbar"><button class="light" id="add">+ הוספת שאלה</button></div>`
     : mode === "json" ? `<div class="qbar" id="qbar" ${Q.length ? "" : "hidden"}><button class="light" id="jmore">+ ייבוא שאלות נוספות</button></div>`
-    : `<div class="qbar" id="qbar">${Q.length ? "" : `<p class="muted" style="margin:0 0 10px">במאגר יש שאלות מוכנות של מורים, לפי נושא וכיתה. בוחרים שאלות, והן מתווספות למשימה הזאת.</p>`}<button class="${Q.length?"light":"primary"}" onclick="${toBank}">${Q.length ? "+ עוד שאלות מהמאגר" : "פתיחת המאגר"}</button></div>`;
+    : `<div class="qbar" id="qbar">${Q.length ? "" : `<p class="muted" style="margin:0 0 10px">במאגר יש שאלות מוכנות של מורים, לפי נושא וכיתה. בוחרים שאלות, והן מתווספות למטלה הזאת.</p>`}<button class="${Q.length?"light":"primary"}" onclick="${toBank}">${Q.length ? "+ עוד שאלות מהמאגר" : "פתיחת המאגר"}</button></div>`;
   el.innerHTML = `
     ${bar}
     <div id="aihost"></div>
@@ -4317,14 +4317,14 @@ function tabQuestions(mode){
     const qb = $("#qbar"); if(qb) qb.hidden = true;
     window.AICTL = openAIGenerator(qs => { const have = new Set(Q.map(qKey)); const fresh = qs.filter(q => { const k = qKey(q); if(have.has(k)) return false; have.add(k); return true; }); const skip = qs.length - fresh.length;
     fresh.forEach(q => { q.assignment_id = A.id; if(!q.topic && Q.length) q.topic = Q[Q.length-1].topic; }); Q.push(...fresh); draw(); if(fresh.length) markDirty();
-    toast(fresh.length ? `נוספו ${fresh.length} שאלות${skip?`, ${skip} כבר היו במשימה ולא נוספו שוב`:""}. בדקו אותן${window.WIZBAR ? "" : " ולחצו שמירה"}` : "כל השאלות כבר נמצאות במשימה"); }, classMeta(ACL, CL), back, $("#aihost"));
+    toast(fresh.length ? `נוספו ${fresh.length} שאלות${skip?`, ${skip} כבר היו במטלה ולא נוספו שוב`:""}. בדקו אותן${window.WIZBAR ? "" : " ולחצו שמירה"}` : "כל השאלות כבר נמצאות במטלה"); }, classMeta(ACL, CL), back, $("#aihost"));
     const host = $("#aihost"); host._onchange = () => window.WIZBAR?.();
     window.AICTL?.el.addEventListener("close", () => { window.AICTL = null; const q2 = $("#qbar"); if(q2) q2.hidden = false; window.WIZBAR?.(); });
     window.WIZBAR?.(); };
   if(mode === "json"){
     const open = () => { $("#qbar").hidden = true; jsonPanel($("#aihost"), { addable:true, onAdd: (qs, nfix) => { const have = new Set(Q.map(qKey)); const fresh = qs.filter(q => q.prompt && q.answer?.value === "" ? true : (k => !have.has(k) && have.add(k))(qKey(q)));
         fresh.forEach(q => { q.assignment_id = A.id; }); Q.push(...fresh); $("#aihost").innerHTML = ""; $("#qbar").hidden = false; draw(); if(fresh.length) markDirty();
-        toast(fresh.length ? `נוספו ${fresh.length} שאלות${nfix ? `. השלימו תשובה ל-${nfix} שאלות` : ""}. בדקו ולחצו ${window.WIZBAR ? "המשך" : "שמירה"}` : "כל השאלות כבר נמצאות במשימה"); } });
+        toast(fresh.length ? `נוספו ${fresh.length} שאלות${nfix ? `. השלימו תשובה ל-${nfix} שאלות` : ""}. בדקו ולחצו ${window.WIZBAR ? "המשך" : "שמירה"}` : "כל השאלות כבר נמצאות במטלה"); } });
       window.WIZBAR?.(); };
     $("#jmore").onclick = () => { open(); $("#aihost").scrollIntoView({ behavior:"smooth", block:"start" }); };
     if(!Q.length) open();
@@ -4400,7 +4400,7 @@ function tabQuestions(mode){
       const changed = (window.QSNAP || []).some(([id, v]) => { const n = snapNow.find(x => x[0] === id); return n && n[1] !== v; });
       window.QSNAP = snapNow;
       if(changed && !A._new){ const { count } = await sb.from("hw_submissions").select("id", { count:"exact", head:true }).eq("assignment_id", A.id);
-        if(count && await ask(`<h2>לבדוק מחדש ${count} הגשות?</h2><p class="muted">שיניתם תשובה בשאלה של משימה שכבר הגישו לה. אפשר לבדוק את כל ההגשות לפי השאלות המעודכנות. הציונים הקודמים נשמרים בגיבוי.</p>`, "בדיקה מחדש", "לא עכשיו")) await regradeTask(A.id); }
+        if(count && await ask(`<h2>לבדוק מחדש ${count} הגשות?</h2><p class="muted">שיניתם תשובה בשאלה של מטלה שכבר הגישו לה. אפשר לבדוק את כל ההגשות לפי השאלות המעודכנות. הציונים הקודמים נשמרים בגיבוי.</p>`, "בדיקה מחדש", "לא עכשיו")) await regradeTask(A.id); }
     }catch(e){ toast("השמירה נכשלה: "+e.message); $("#save").disabled=false; }
     $("#save").textContent = "שמירה";
   };
@@ -4498,7 +4498,7 @@ function qEditor(q,i){
 function tabPreview(){
   const el = $("#tab");
   el.innerHTML = `
-    <div class="info">כך התלמידים רואים את המשימה. אפשר לענות ולבדוק, ושום דבר לא נשמר.${dirty?" כולל שינויים שעוד לא נשמרו.":""}${Q.some(q=>q.answer?.formula)?" בשאלות שבהן לכל תלמיד מספרים משלו, מוצגים כאן הערכים הנמוכים.":""}</div>
+    <div class="info">כך התלמידים רואים את המטלה. אפשר לענות ולבדוק, ושום דבר לא נשמר.${dirty?" כולל שינויים שעוד לא נשמרו.":""}${Q.some(q=>q.answer?.formula)?" בשאלות שבהן לכל תלמיד מספרים משלו, מוצגים כאן הערכים הנמוכים.":""}</div>
     ${A.description ? `<p class="prompt">${esc(A.description)}</p>` : ""}
     <div class="card flat"><div class="bd" id="qs">
       ${Q.length ? Q.map((q,i)=>{ const s = toStudentQ(q), hv = sampleVals(q.params); return `<div class="q" data-id="${q.id}"><div class="qh"><span class="qn">${i+1}</span><div class="body"><div><span class="prompt">${esc(s.prompt)}</span>${q.points!=1?` <span class="pts">${q.points} נק׳</span>`:""}</div>
@@ -4522,8 +4522,8 @@ function tabSettings(part){
   const loc = d => d ? new Date(new Date(d).getTime() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,16) : "";
   el.innerHTML = `<div class="card"><div class="bd">
     <div data-part="details">
-    <label class="f" for="s_title">שם המשימה</label><input id="s_title" type="text" value="${esc(A.title)}">
-    <label class="f">סוג</label><div class="seg" id="s_mode"><button data-m="homework">שיעורי בית</button><button data-m="exam">מבחן</button><button data-m="practice">תרגול חופשי</button></div>
+    <label class="f" for="s_title">שם המטלה</label><input id="s_title" type="text" value="${esc(A.title)}">
+    <label class="f">סוג</label><div class="seg" id="s_mode"><button data-m="homework">מטלה</button><button data-m="exam">מבחן</button><button data-m="practice">תרגול חופשי</button></div>
     <p class="muted tiny" id="s_mode_d" style="margin:6px 0 0"></p>
     <label class="f">כיתות ${aState(A)==="draft" || A._new ? `<span class="muted">לא חובה עכשיו. בלי כיתה זה דף עבודה פרטי, ושולחים לכיתה בסוף</span>` : ""}</label>
     ${CL.length ? CL.map(c=>`<label class="chk" style="margin:6px 0"><input type="checkbox" class="s_cls" value="${c.id}" ${ACL.includes(c.id)?"checked":""}><span>${esc(c.name)}</span></label>`).join("") : `<p class="muted small">אין עדיין כיתות.</p>`}
@@ -4543,7 +4543,7 @@ function tabSettings(part){
     </div>
     <div class="row" style="margin-top:20px" id="s_saver"><button class="primary" id="s_save">שמירת ההגדרות</button></div>
   </div></div>
-  <div class="card" id="s_more"><div class="hd"><h2>עוד פעולות</h2></div><div class="bd"><div class="row"><button class="light sm" id="s_dup">שכפול המשימה</button><button class="light sm" onclick="go('#/teacher/print/${A.id}')">הדפסה כדף עבודה</button><button class="btn-danger sm" id="s_del">מחיקת המשימה</button></div></div></div>`;
+  <div class="card" id="s_more"><div class="hd"><h2>עוד פעולות</h2></div><div class="bd"><div class="row"><button class="light sm" id="s_dup">שכפול המטלה</button><button class="light sm" onclick="go('#/teacher/print/${A.id}')">הדפסה כדף עבודה</button><button class="btn-danger sm" id="s_del">מחיקת המטלה</button></div></div></div>`;
   let mode = A.mode;
   const desc = { homework:"הגשה עם ציון שנכנס לממוצע.", exam:"עם שעון. השעון מתחיל כשהתלמיד לוחץ התחלה, ובסוף הזמן התשובות נשלחות לבד.", practice:"בלי ציון בממוצע, בלי הגבלת ניסיונות, ותמיד מראה תשובות." };
   const drawMode = () => { $$("#s_mode button").forEach(b=>b.classList.toggle("on", b.dataset.m===mode)); $("#s_mode_d").textContent = desc[mode]; $("#s_tl_w").style.display = mode==="exam" ? "" : "none"; };
@@ -4552,7 +4552,7 @@ function tabSettings(part){
   if(part){ $$("[data-part]", el).forEach(x => x.hidden = x.dataset.part !== part); $("#s_saver").hidden = true; $("#s_more").hidden = true; if(part === "settings") $("#s_due_w").hidden = true; }
   const save = el._save = async (quiet) => {
     const iso = id => $(id).value ? new Date($(id).value).toISOString() : null;
-    const upd = { title:$("#s_title").value.trim()||"משימה ללא שם", description:$("#s_desc").value, mode, opens_at:iso("#s_open"), due_at:iso("#s_due"),
+    const upd = { title:$("#s_title").value.trim()||"מטלה ללא שם", description:$("#s_desc").value, mode, opens_at:iso("#s_open"), due_at:iso("#s_due"),
       max_attempts: $("#s_att").value? +$("#s_att").value : null, weight:+$("#s_w").value, time_limit_min: mode==="exam" && $("#s_tl").value ? Math.max(1,+$("#s_tl").value) : null,
       shuffle:$("#s_shuf").checked, reroll:$("#s_reroll").checked, show_results:$("#s_show").checked };
     if($("#s_mine")){ const on = $("#s_mine").checked; if(on !== !!A.folder_id) upd.folder_id = on ? await myShelf() : null; }
@@ -4577,7 +4577,7 @@ async function dupAssignment(){
 }
 async function deleteAssignment(){
   if(!(await ask(`<h2>למחוק את "${esc(A.title)}"?</h2><p class="muted">כל השאלות וכל ההגשות יימחקו. אי אפשר לבטל.</p>`, "מחיקה", "ביטול", true))) return;
-  const { error } = await sb.from("hw_assignments").delete().eq("id",A.id); if(error) return toast(error.message); toast("המשימה נמחקה"); go("#/teacher?tab=a");
+  const { error } = await sb.from("hw_assignments").delete().eq("id",A.id); if(error) return toast(error.message); toast("המטלה נמחקה"); go("#/teacher?tab=a");
 }
 /* ---- printable worksheet ---- */
 async function teacherPrint(idq){
@@ -4588,7 +4588,7 @@ async function teacherPrint(idq){
   Q = qs || [];
   const draw = key => {
     app().innerHTML = `
-      <div class="noprint row" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">${backBtn("חזרה למשימה","#/teacher/a/"+id)}<span class="grow"></span><div class="seg" id="pk" style="margin:0;min-width:240px"><button type="button" data-k="0" class="${key?"":"on"}">דף לתלמידים</button><button type="button" data-k="1" class="${key?"on":""}">עם תשובות</button></div><button class="primary sm" onclick="print()">הדפסה / PDF</button></div>
+      <div class="noprint row" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">${backBtn("חזרה למטלה","#/teacher/a/"+id)}<span class="grow"></span><div class="seg" id="pk" style="margin:0;min-width:240px"><button type="button" data-k="0" class="${key?"":"on"}">דף לתלמידים</button><button type="button" data-k="1" class="${key?"on":""}">עם תשובות</button></div><button class="primary sm" onclick="print()">הדפסה / PDF</button></div>
       <div class="card"><div class="bd">
         <div class="row" style="border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:6px"><div class="grow"><h1 style="margin:0">${esc(a.title)}</h1>${a.description?`<div class="prompt small muted">${esc(a.description)}</div>`:""}</div><div class="small" style="text-align:left">שם: ____________<br>כיתה: ________</div></div>
         ${Q.map((q,i)=>{ const s = toStudentQ(q); return `<div class="q"><div class="qh"><span class="qn">${i+1}</span><div class="body"><div class="prompt">${esc(s.prompt)}</div>${figHtml(s.figure)}
