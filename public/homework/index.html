@@ -7,7 +7,7 @@
 <script>(function(){var t;try{t=localStorage.getItem("hw-theme")}catch(e){}var d=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.dataset.theme=d?"dark":"light"})()</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AlfaMath">
-<title>AlfaMath · שיעורי בית</title>
+<title>AlfaMath · מהשאלה ועד הציון</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -846,9 +846,9 @@
 <body>
 <script>/* the splash shows once per app launch, never on later reloads */
 (function(){ var sa = navigator.standalone===true||matchMedia("(display-mode: standalone)").matches, seen = false; try{ seen = !!sessionStorage.getItem("hw-splash"); sessionStorage.setItem("hw-splash","1"); }catch(e){} if(sa && !seen) document.documentElement.classList.add("standalone"); })();</script>
-<div id="splash" aria-hidden="true"><div class="sp-mark"><div class="sp-logo"><span>α</span></div><i class="sp-dot"></i></div><b class="sp-name">Alfa<span>Math</span></b><small>שיעורי בית במתמטיקה ופיזיקה</small></div>
+<div id="splash" aria-hidden="true"><div class="sp-mark"><div class="sp-logo"><span>α</span></div><i class="sp-dot"></i></div><b class="sp-name">Alfa<span>Math</span></b><small>מהשאלה ועד הציון</small></div>
 <header><div class="in">
-  <button class="brand" id="brand"><span class="logo" aria-hidden="true">α</span><span><b>Alfa<span>Math</span></b><span class="sr">, לדף הבית</span><small>שיעורי בית במתמטיקה ופיזיקה</small></span></button>
+  <button class="brand" id="brand"><span class="logo" aria-hidden="true">α</span><span><b>Alfa<span>Math</span></b><span class="sr">, לדף הבית</span><small>מהשאלה ועד הציון</small></span></button>
   <div class="sp"></div>
   <button class="themebtn helpbtn" id="helpbtn" type="button" aria-label="איך זה עובד"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/></svg><span>איך זה עובד</span></button>
   <button class="themebtn" id="themebtn" type="button" aria-label="מצב כהה או בהיר"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/><g class="sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></g></svg></button>
@@ -3158,7 +3158,7 @@ function tabClasses(D){
     busy($("#ncgo"), true); const { data, error } = await sb.from("hw_classes").insert(v).select("id,name,join_code").single(); busy($("#ncgo"), false); if(error) return toast(error.message);
     /* step 1 folds into a green line, step 2 opens with the join link ready to send */
     $(".wsum", s1).textContent = data.name; $(".n", s1).textContent = "1"; s1.classList.remove("open"); s1.classList.add("done", "justdone"); $("#nch").setAttribute("aria-expanded", "false");
-    const link = siteBase()+"#/join/"+data.join_code, msg = `שיעורי הבית של "${data.name}" עוברים ל-AlfaMath:\n${link}\nנכנסים, כותבים שם פרטי ושם משפחה, מאמתים את המייל פעם אחת וקובעים קוד סודי של 4 ספרות.\nקוד הכיתה: ${data.join_code}`;
+    const link = siteBase()+"#/join/"+data.join_code, msg = `הכיתה "${data.name}" ב-AlfaMath: משימות, תרגול ומבחנים במקום אחד.\n${link}\nנכנסים, כותבים שם פרטי ושם משפחה, מאמתים את המייל פעם אחת וקובעים קוד סודי של 4 ספרות.\nקוד הכיתה: ${data.join_code}`;
     $("#nc2").innerHTML = `<div class="label">קוד הכיתה</div><div class="bigcode" style="margin:8px 0 14px">${data.join_code}</div>
       <p class="muted small" style="margin:0 0 12px">שלחו לתלמידים את הקישור. כל אחד נכנס, כותב את השם שלו וקובע קוד סודי. אפשר גם להוסיף שמות מראש בדף הכיתה.</p>
       <div class="qadd" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0"><a class="btn wa" href="${waShare(msg)}" target="_blank" rel="noopener">${IC.wa}שליחה בוואטסאפ</a><button type="button" class="light" id="nccp">העתקת הקישור</button></div>
@@ -3314,7 +3314,7 @@ async function teacherClass(id){
   const claimed = Object.fromEntries((ros?.students||[]).map(x=>[x.id, x.claimed]));
   if(seq!==navSeq) return;
   const joinLink = siteBase()+"#/join/"+c.join_code;
-  const joinMsg = `שיעורי הבית של "${c.name}" עוברים ל-AlfaMath:\n${joinLink}\nנכנסים, כותבים שם פרטי ושם משפחה, מאמתים את המייל פעם אחת וקובעים קוד סודי של 4 ספרות.\nקוד הכיתה: ${c.join_code}`;
+  const joinMsg = `הכיתה "${c.name}" ב-AlfaMath: משימות, תרגול ומבחנים במקום אחד.\n${joinLink}\nנכנסים, כותבים שם פרטי ושם משפחה, מאמתים את המייל פעם אחת וקובעים קוד סודי של 4 ספרות.\nקוד הכיתה: ${c.join_code}`;
   app().innerHTML = `
     ${backBtn("לוח ניהול","#/teacher?tab=c")}
     <div class="row pgh"><h1 class="grow" id="ttl">${esc(c.name)}</h1><button class="light sm" id="ren">פרטי הכיתה</button></div>
@@ -3730,7 +3730,7 @@ function aiPrompt(o){
     : o.source==="sheet"
     ? `הפוך את דף העבודה שאצרף (צילום, PDF או טקסט) לשאלות לאתר. שמור על סדר השאלות ועל המספרים שבדף.`
     : `כתוב בדיוק ${o.count} שאלות ב${o.subject} בנושא "${o.topic||"___"}" ${o.college ? "לקבוצת" : "לכיתה"} ${o.grade||"___"}, ברמת קושי ${o.level}. במערך questions חייבות להיות ${o.count} שאלות – ספור לפני שאתה מחזיר.`;
-  return `אתה עוזר למורה ליצור שאלות לאתר שיעורי הבית AlfaMath. האתר בודק רק תשובה סופית, בלי דרך פתרון.
+  return `אתה עוזר למורה ליצור שאלות לאתר AlfaMath. האתר בודק רק תשובה סופית, בלי דרך פתרון.
 
 המשימה: ${task}
 ${o.notes ? "דגשים מהמורה: " + o.notes + "\n" : ""}סוגי שאלות: ${mix || "לכל שאלה הסוג שמתאים לה: מספרית כשהתשובה מספר, אמריקאית לשאלות הבנה, ותשובה במילה רק כשהתשובה היא מושג"}.
