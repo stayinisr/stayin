@@ -777,6 +777,10 @@
   .ckeys button{min-height:48px;padding:0;font-size:18px;font-weight:700;background:#fff;border:1.5px solid var(--line-2);color:var(--ink)}
   .ckeys button.num{background:var(--soft,#F4F6FB)}
   .ckeys button.primary{background:var(--pri);color:#fff;border-color:var(--pri)}
+  .pvov{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:110px}
+  .pvbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 16px;background:#FFF6DB;border-bottom:2px solid #E8C35A}
+  .pvin{padding:8px 16px 0}
+  body.pvopen{overflow:hidden}
   /* monthly contest */
   .contest h2{display:flex;align-items:center;gap:8px}
   .contest h2 svg{color:var(--sun,#E8A10B)}
@@ -2102,7 +2106,8 @@ function openScratch(key, promptHtml, onClose){
 function showForm(body, a){
   clearInterval(timerInt);
   try{ const pre = `hw-scr-${a.id}-`; Object.keys(localStorage).forEach(k => { if(k.startsWith(pre) && !k.startsWith(pre + a.attempts + "-")) localStorage.removeItem(k); }); }catch(_){}
-  const dkey = "hw-draft-"+a.id+(a.reroll || a.next_new ? "-"+a.attempts : "");
+  const PV = !!a.preview;
+  const dkey = (PV ? "hw-pv-" : "hw-draft-")+a.id+(a.reroll || a.next_new ? "-"+a.attempts : "");
   /* answers in progress: kept on the device and in the account, the newer one wins (so a student can start on the phone and finish on a computer) */
   if(a.draftFor === undefined) a.draftFor = a.attempts;
   const local = store(dkey), lt = +store(dkey+"-t") || 0, srv = a.draftFor === a.attempts ? a.draft : null;
@@ -2137,30 +2142,31 @@ function showForm(body, a){
   refresh();
   let saveT;
   let srvT = null;
-  const tipOnce = () => { if(store("hw-tip-autosave")) return; store("hw-tip-autosave", 1); toast("התשובות נשמרות לבד תוך כדי. אפשר לצאת ולהמשיך אחר כך, גם ממכשיר אחר"); };
+  const tipOnce = () => { if(PV || store("hw-tip-autosave")) return; store("hw-tip-autosave", 1); toast("התשובות נשמרות לבד תוך כדי. אפשר לצאת ולהמשיך אחר כך, גם ממכשיר אחר"); };
   /* a status that stays put: saving… / saved in the account / saved on this device only */
   const sstat = (t, cls) => { const el = $("#saved"); if(el){ el.textContent = t; el.className = "svst " + (cls||""); } };
-  const push = () => { srvT = null; if(!body.isConnected || sending) return; rpcS("hw_student_draft_save", { p_id:a.id, p_answers:collect(body) }).then(() => sstat("✓ נשמר בחשבון", "ok"), () => sstat("נשמר במכשיר בלבד", "warn")); };
+  const push = () => { srvT = null; if(!body.isConnected || sending) return; if(PV) return sstat("✓ נשמר", "ok"); rpcS("hw_student_draft_save", { p_id:a.id, p_answers:collect(body) }).then(() => sstat("✓ נשמר בחשבון", "ok"), () => sstat("נשמר במכשיר בלבד", "warn")); };
   const save = () => { tipOnce();
     store(dkey, collect(body)); store(dkey+"-t", Date.now()); refresh(); sstat("שומר…"); clearTimeout(srvT); srvT = setTimeout(push, 1500); };
   const flush = () => { if(document.visibilityState === "hidden" && srvT){ clearTimeout(srvT); push(); } if(!body.isConnected) document.removeEventListener("visibilitychange", flush); };
   document.addEventListener("visibilitychange", flush);
   body.addEventListener("input", save); body.addEventListener("change", save);
   const xpUpd = bindExprPreview(body); body.addEventListener("click", e => { if(e.target.closest(".keys button")) setTimeout(() => { const i = e.target.closest(".q")?.querySelector(".ansin"); if(i) xpUpd(i); }, 0); });
-  bindQrep(body, a);
+  if(!PV) bindQrep(body, a); else $$(".qrep", body).forEach(b => b.onclick = () => toast("בתצוגה: כאן התלמיד מדווח על בעיה בשאלה"));
   $$("[data-calc]", body).forEach(b => b.onclick = () => { const inp = b.closest(".q")?.querySelector(".ansin"); openCalc(v => { if(!inp) return; inp.value = v; inp.dispatchEvent(new Event("input",{bubbles:true})); }); });
   $$(".scrbtn:not([data-calc])", body).forEach(b => b.onclick = () => { const q = a.questions.find(x => x.id === b.dataset.scr), i = a.questions.indexOf(q);
     openScratch(scrKey(a, q.id), `<b>שאלה ${i+1}.</b> ${esc(q.prompt)}`, has => b.classList.toggle("has", has)); });
   $$(".hint", body).forEach(b => b.onclick = async () => {
     const qel = b.closest(".q"), q = a.questions.find(x=>x.id===qel.dataset.id);
     if(+q.hint_penalty && !(await ask(`<h2>לפתוח רמז?</h2><p class="muted">אם תענה נכון, השאלה תהיה שווה ${Math.max(0,q.points-q.hint_penalty)} נק׳ במקום ${q.points}.</p>`, "פתיחת רמז", "בלי רמז"))) return;
-    try{ const h = await rpcS("hw_student_hint", { p_qid:q.id }); q.hint = h; b.outerHTML = `<div class="hintbox"><b>רמז:</b> <span class="prompt">${esc(h)}</span></div>`; math(qel); }catch(e){ toast(errMsg(e)); }
+    try{ const h = PV ? q._hint : await rpcS("hw_student_hint", { p_qid:q.id }); q.hint = h; b.outerHTML = `<div class="hintbox"><b>רמז:</b> <span class="prompt">${esc(h)}</span></div>`; math(qel); }catch(e){ toast(errMsg(e)); }
   });
   let sending = false;
   const send = async (auto) => {
     if(sending) return; sending = true;
     $("#sub").disabled = true; $("#sub").textContent = "שולח…";
     const { ans } = refresh(); clearTimeout(srvT); srvT = null; sending = "now";
+    if(PV){ clearInterval(timerInt); if(auto) toast("הזמן נגמר. אצל התלמיד התשובות נשלחות לבד"); a.onPreviewSubmit(ans); return; }
     let r; try{ r = await rpcS("hw_student_submit", { p_id:a.id, p_answers:ans }); }
     catch(e){ sending = false; $("#sub").disabled=false; $("#sub").textContent="הגשה"; $("#out").innerHTML=`<p class="err">${esc(errMsg(e))}</p>`; return; }
     clearInterval(timerInt); clearTimeout(srvT); srvT = null; store(dkey, null); store(dkey+"-t", null); HOME = null; a.draft = null;
@@ -3559,6 +3565,7 @@ function drawAssignHeader(){
     ${names.map(n=>`<span class="chip">${esc(n)}</span>`).join("")}
     ${A.due_at&&!isPast(A.due_at)?`<span class="chip">${relDue(A.due_at)}</span>`:""}
     <div class="hact noprint">
+      <button type="button" class="light sm" id="asstu">צפייה כתלמיד</button>
       ${A.is_open?`<a class="btn wa sm" href="${waShare(assignShareMsg())}" target="_blank" rel="noopener">${IC.wa}הודעה לכיתה</a>`:""}
       <button class="${A.is_open?"light":"primary"} sm" id="tog">${A.is_open?"סגירת המטלה":"פרסום"}</button>
       <button class="light sm hmore" id="hmore" aria-label="עוד פעולות" aria-haspopup="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
@@ -3573,6 +3580,7 @@ function drawAssignHeader(){
     $("#m_dup", d).onclick = () => { d.close(); dupAssignment(); };
     $("#m_del", d).onclick = () => { d.close(); deleteAssignment(); }; };
   $("#nocls").innerHTML = names.length ? "" : `<div class="note">המטלה לא משויכת לאף כיתה. בחרו כיתה בלשונית "הגדרות".</div>`;
+  $("#asstu").onclick = viewAsStudent;
   $("#tog").onclick = async () => {
     const to = !A.is_open;
     if(to && !Q.length) return toast("אי אפשר לפרסם מטלה בלי שאלות");
@@ -4495,9 +4503,45 @@ function qEditor(q,i){
       <div class="preview" id="pv${i}"></div>
     </div></div>`;
 }
+/* the real student screen for this task, on top of the teacher page; answers stay on this device and are checked here */
+function viewAsStudent(){
+  const qs = Q.map(q => ({ ...toStudentQ(q), has_hint: !!q.hint, _hint: q.hint ? fillVals(q.hint, sampleVals(q.params)) : null, hint: null, hint_penalty: q.hint_penalty || 0, order: null }));
+  const a = { id: "pv-" + (A.id || "new"), preview: true, title: A.title, mode: A.mode, questions: qs, attempts: 0, reroll: false,
+    time_limit_min: A.mode === "exam" ? A.time_limit_min : null, started_at: new Date().toISOString(), max_attempts: A.max_attempts, draft: null };
+  const ov = document.createElement("div"); ov.className = "pvov"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-label","צפייה כתלמיד");
+  const modeName = A.mode==="exam" ? "מבחן" : A.mode==="practice" ? "תרגול" : "";
+  ov.innerHTML = `<div class="pvbar"><span class="grow"><b>צפייה כתלמיד</b> <span class="muted small">שום דבר לא נשמר ולא נשלח</span></span><button type="button" class="light sm" id="pvx">סגירה</button></div>
+    <div class="pvin narrow"><h1>${esc(A.title)}</h1>
+      <div class="row" style="margin:8px 0 4px">${modeName?`<span class="chip ink">${modeName}</span>`:""}${A.due_at?`<span class="chip ${isPast(A.due_at)?"bad":"warn"}">${relDue(A.due_at)}</span>`:""}<span class="chip">${qs.length} שאלות</span>${a.time_limit_min?`<span class="chip">${a.time_limit_min} דקות</span>`:""}${A.mode!=="practice" && A.max_attempts!=null?`<span class="chip">${A.max_attempts===1?"הגשה אחת":`${A.max_attempts} ניסיונות`}</span>`:""}</div>
+      ${A.description ? `<p class="prompt" style="margin-top:14px">${esc(A.description)}</p>` : ""}
+      <div id="pvbody"></div></div>`;
+  document.body.appendChild(ov); document.body.classList.add("pvopen"); math(ov);
+  const clean = () => { try{ Object.keys(localStorage).forEach(k => { if(k.startsWith("hw-pv-") || k.startsWith("hw-scr-pv-")) localStorage.removeItem(k); }); }catch(_){} };
+  const close = () => { clearInterval(timerInt); clean(); ov.remove(); document.body.classList.remove("pvopen", "nocopy"); document.removeEventListener("keydown", esc_); };
+  const esc_ = e => { if(e.key === "Escape" && !document.querySelector("dialog[open]")) close(); };
+  document.addEventListener("keydown", esc_);
+  $("#pvx", ov).onclick = close;
+  const body = $("#pvbody", ov);
+  a.onPreviewSubmit = ans => {
+    let sc = 0, mx = 0;
+    const rows = Q.map((q, i) => { const ok = checkLocal(q, ans[q.id]); mx += q.points; if(ok) sc += q.points;
+      return `<div class="q"><div class="qh"><span class="qn">${i+1}</span><div class="body"><div class="prompt">${esc(qs[i].prompt)}</div>${figHtml(qs[i].figure)}
+        <div class="mark ${ok?"ok":"bad"}"><b>${ok?"נכון":"לא נכון."}</b> התשובה שלך: <bdi class="ltr">${esc(ans[q.id] ?? "—")}</bdi>${ok?"":`<br>התשובה: <bdi class="ltr">${esc(answerText(q))}</bdi>`}</div>
+        ${q.solution?`<div class="sol"><span class="label">פתרון</span><div class="prompt">${esc(fillVals(q.solution, sampleVals(q.params)))}</div></div>`:""}</div></div></div>`; }).join("");
+    body.innerHTML = `<div class="card"><div class="bd"><div class="grade"><div><div class="label">הציון</div><div class="n ${band(pct(sc,mx))}">${pct(sc,mx)}</div></div><div class="muted">${sc} מתוך ${mx} נקודות</div></div>${cells(pct(sc,mx), true)}</div></div>
+      <p class="muted small">אצל התלמיד ההגשה נבדקת בשרת. ${A.show_results===false?"במטלה הזו התלמיד לא רואה את התשובות הנכונות אחרי ההגשה.":""}</p>
+      <div class="card flat"><div class="bd">${rows}</div></div>
+      <div class="row" style="margin:14px 0 30px"><button class="primary" id="pvagain">שוב מההתחלה</button><button class="light" id="pvclose2">סגירה</button></div>`;
+    math(body); ov.scrollTop = 0;
+    $("#pvagain", ov).onclick = () => { clean(); showForm(body, a); };
+    $("#pvclose2", ov).onclick = close;
+  };
+  Q.length ? showForm(body, a) : body.innerHTML = `<div class="card"><div class="empty"><b>אין שאלות עדיין</b></div></div>`;
+}
 function tabPreview(){
   const el = $("#tab");
   el.innerHTML = `
+    <button type="button" class="primary" id="pvfull" style="margin-bottom:12px">צפייה כתלמיד, במסך מלא</button>
     <div class="info">כך התלמידים רואים את המטלה. אפשר לענות ולבדוק, ושום דבר לא נשמר.${dirty?" כולל שינויים שעוד לא נשמרו.":""}${Q.some(q=>q.answer?.formula)?" בשאלות שבהן לכל תלמיד מספרים משלו, מוצגים כאן הערכים הנמוכים.":""}</div>
     ${A.description ? `<p class="prompt">${esc(A.description)}</p>` : ""}
     <div class="card flat"><div class="bd" id="qs">
@@ -4515,6 +4559,7 @@ function tabPreview(){
     $("#pvout").innerHTML = showAll ? "" : `<div class="card"><div class="bd"><div class="grade"><div><div class="label">ציון לדוגמה</div><div class="n ${band(pct(sc,mx))}">${pct(sc,mx)}</div></div><div class="muted">${sc} מתוך ${mx} נקודות</div></div>${cells(pct(sc,mx), true)}</div></div>`;
     math(el);
   };
+  $("#pvfull").onclick = viewAsStudent;
   $("#pvcheck").onclick = () => mark(false); $("#pvshow").onclick = () => mark(true); $("#pvreset").onclick = () => tabPreview();
 }
 function tabSettings(part){
